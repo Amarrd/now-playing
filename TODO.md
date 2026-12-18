@@ -1,9 +1,11 @@
 # TODO
 
 ## Hosting & moving development to the Mac
-- [ ] Host on GitHub Pages (Settings → Pages → Deploy from branch `main`, `/ (root)`); needs the repo public on a free account, otherwise use Netlify or Cloudflare Pages
-- [ ] Before switching the media PC over: export edited profiles with `Shift+S` on each visualiser and note the ACR access key/secret (localStorage doesn't carry over to the new URL)
-- [ ] Optionally paste exported profiles into `flowDefaultProfiles.json` / `circleDefaultProfiles.json` so they become the defaults
+- [x] Host on GitHub Pages — already live at https://amarrd.github.io/now-playing/, deploying from `main`
+- [x] Export edited profiles with `Shift+S` on each visualiser
+- [x] Copy exported profiles into `flowDefaultProfiles.json` / `circleDefaultProfiles.json` so they become the defaults
+- [ ] Rebuild `bundle.js` on the Mac and push, so the hosted site picks up the new default profiles
+- [ ] Note the ACR access key/secret before switching the media PC over (localStorage doesn't carry over to the new URL)
 - [ ] On the media PC: open the hosted URL, allow microphone access, re-enter ACR credentials
 - [ ] Media PC shortcut to launch in Chrome kiosk mode: `chrome.exe --kiosk https://amarrd.github.io/now-playing/`
 - [ ] Once hosted and working, delete the local repo copy on the media PC (push any uncommitted changes first)

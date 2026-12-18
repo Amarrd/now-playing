@@ -50,7 +50,7 @@
         "dotModifier": "10",
         "ringCount": "10",
         "ringDistance": "54",
-        "alternateRings": false,
+        "alternateRings": true,
         "rotationSpeed": "2"
     },
     {
