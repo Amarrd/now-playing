@@ -5,12 +5,14 @@
 // stretch of sound, so reacts later, and is too coarse for low notes.
 
 const BASS_HZ = 150;
-const PEAK_SECONDS = 6; // How long a loud moment is compared against
+// How long loud bass is remembered. Too short, and clicks in a passage without bass soon look loud next to what's left.
+// Too long, and soft bass after a loud section hardly shows
+const PEAK_SECONDS = 20;
 const QUIETEST_PEAK = 0.01; // Stops hiss counting as bass
 // Bass has to be at least this share of the whole sound to reach a full level. Without it, a passage with no bass
 // would be compared with less and less, until the little that gets through the filter from higher notes counted as loud
 const FULL_SHARE = 0.4;
-const OVERALL_SECONDS = 1; // Evens out the volume of the whole sound
+const OVERALL_FALL_SECONDS = 1; // Follows the whole sound up straight away, so a click is judged against its own loudness
 const RISE_SECONDS = 0.015;
 const FALL_SECONDS = 0.06;
 
@@ -51,7 +53,8 @@ class BassLevel {
     // Call once per frame
     update(elapsed) {
         const volume = this.measure(this.bassAnalyser);
-        this.overall += (this.measure(this.overallAnalyser) - this.overall) * (1 - Math.exp(-elapsed / OVERALL_SECONDS));
+        const overall = this.measure(this.overallAnalyser);
+        this.overall = Math.max(overall, overall + (this.overall - overall) * Math.exp(-elapsed / OVERALL_FALL_SECONDS));
         this.peak = Math.max(volume, this.peak * Math.exp(-elapsed / PEAK_SECONDS), QUIETEST_PEAK);
         this.raw = volume / Math.max(this.peak, this.overall * FULL_SHARE);
         const seconds = this.raw > this.level ? RISE_SECONDS : FALL_SECONDS;
