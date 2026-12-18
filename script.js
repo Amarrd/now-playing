@@ -165,7 +165,8 @@ function saveToFile(toDownload, name, extension) {
 	download.href = url;
 	download.download = name + extension;
 	download.click();
-	document.removeChild(download);
+	// Revoke after the download has started; revoking immediately can cancel it
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function toggleAuto() {

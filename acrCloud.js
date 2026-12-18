@@ -86,7 +86,8 @@ function submitCredentials() {
 			return;
 		}
 		console.log(body);
-		if (JSON.parse(body).status.code === (3001 || 3014)) {
+		// 3001: invalid access key, 3014: invalid signature (wrong secret)
+		if ([3001, 3014].includes(JSON.parse(body).status.code)) {
 			localStorage.removeItem('accessKey', accessKey);
 			localStorage.removeItem('accessSecret', accessSecret);
 			addSnackbar('Invalid credentials', colour);
