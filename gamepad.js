@@ -8,6 +8,7 @@ const BUTTONS = {
     leftBumper: 4, rightBumper: 5, leftTrigger: 6, rightTrigger: 7,
     view: 8, menu: 9,
     up: 12, down: 13, left: 14, right: 15,
+    share: 17, // Not part of the standard layout: only on newer Xbox controllers, and not every system passes it on
 };
 const PRESS_LEVEL = 0.5; // How far a trigger or stick has to move to count as pressed...
 const RELEASE_LEVEL = 0.35; // ...and come back to be let go. The gap stops it flickering between the two

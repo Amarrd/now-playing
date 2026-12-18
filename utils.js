@@ -37,6 +37,11 @@ function loadProfiles(visualiser) {
   });
 }
 
+// Compares with what would be loaded if the page was opened again
+function hasUnsavedChanges(visualiser) {
+  return JSON.stringify(visualiser.profiles) !== JSON.stringify(loadProfiles(visualiser));
+}
+
 // Everything on screen takes its colour from this (see the variables at the top of style.css)
 function updateTheme(visualiser) {
   document.documentElement.style.setProperty('--hue', visualiser.getProfileHue());
@@ -79,4 +84,4 @@ function showTitle(text) {
   show('snackbarTop', text, 4000);
 }
 
-module.exports = { map, profileNumber, loadProfiles, updateTheme, saveProfile, resetProfile, showToast, showTitle }
+module.exports = { map, profileNumber, loadProfiles, hasUnsavedChanges, updateTheme, saveProfile, resetProfile, showToast, showTitle }

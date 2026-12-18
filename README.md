@@ -18,6 +18,7 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | | LT / RT | | Switch profile |
 | S | X | Show or hide song details | Same |
 | | Y | Identify the song | Same |
+| | Share | Save the profile | Same |
 | F | View | Fullscreen on or off | Same |
 | Shift+S | | Download the profiles as a file | Same |
 
@@ -52,5 +53,7 @@ To develop without music playing, add `?audio=synth` to the URL (e.g. http://127
 ## Sound lab
 
 `lab.html` (http://127.0.0.1:8000/lab.html) shows what the visualisers hear and what they do with it, live, from a test beat, a music file or the audio input. It's for comparing ways of reacting to the music before changing a visualiser. The band signals it shows come from `soundSignals.js`, and any visualiser can read them, e.g. `this.microphone.signals.bands.low.hit`. They're for adding effects on top: replacing the visualisers' main response with them was tried and taken out, as sharing hits across a whole band lost the ripples that come from each dot following its own slice of sound. It runs the app's own audio code, but has its own copy of the Circles size and colour steps (`updateDot` in `lab.js`), so keep that in step with `circleVisualiser.js`.
+
+Each deploy is stamped with its commit id. The deployed app checks for a newer one every minute and offers to refresh (A or Enter) or dismiss (B or Escape). See `updates.js`.
 
 `bundle.js` is not committed. Each push to `main` runs a GitHub Action (`.github/workflows/deploy.yml`) that builds it and deploys the site to GitHub Pages.
