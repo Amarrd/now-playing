@@ -5,6 +5,7 @@ const CircleVisualiser = require('./circleVisualiser')
 const utils = require('./utils');
 const synthAudio = require('./synthAudio');
 const levelMeter = require('./levelMeter');
+const bassMonitor = require('./bassMonitor');
 const normaliser = require('./normaliser');
 const Panel = require('./panel');
 const gamepad = require('./gamepad');
@@ -446,6 +447,9 @@ function keyReleased(event) {
 	}
 	if (event.key.toLowerCase() === 'l') {
 		levelMeter.toggle(audioPromise);
+	}
+	if (event.key.toLowerCase() === 'b') {
+		bassMonitor.toggle(() => currentVisualiser);
 	}
 	if (event.key.toLowerCase() === 'n') {
 		utils.showToast('Volume normalising ' + (normaliser.toggle() ? 'on' : 'off'));

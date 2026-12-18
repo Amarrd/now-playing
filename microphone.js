@@ -1,5 +1,6 @@
 const { Normaliser } = require('./normaliser');
 const { SoundSignals } = require('./soundSignals');
+const BassLevel = require('./bassLevel');
 
 class Microphone {
     constructor(audioPromise) {
@@ -14,6 +15,7 @@ class Microphone {
             this.normaliser = new Normaliser(this.audioContext, this.microphone);
             this.normaliser.output.connect(this.analyser);
             this.signals = new SoundSignals(this.audioContext, this.normaliser.output);
+            this.bass = new BassLevel(this.audioContext, this.normaliser.output);
             this.lastUpdate = performance.now();
             this.initialised = true;
             this.lastVolume = 0;
@@ -31,6 +33,7 @@ class Microphone {
         this.lastUpdate = now;
         this.normaliser.update();
         this.signals.update(this.elapsed);
+        this.bass.update(this.elapsed);
     }
 
     getVolume() {
