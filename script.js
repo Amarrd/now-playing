@@ -250,7 +250,9 @@ function updateSong() {
 				arrayBuffer = fileReader.result;
 				let audioContext = new AudioContext();
 				audioContext.decodeAudioData(arrayBuffer, (audioBuffer) => {
-					audioEncoder(toMono(audioContext, audioBuffer), 'WAV',
+					const mono = toMono(audioContext, audioBuffer);
+					audioContext.close(); // Or they build up, one for each lookup
+					audioEncoder(mono, 'WAV',
 						function () { },
 						function (encodedAudio) {
 							if (debugRecording) {
@@ -269,6 +271,11 @@ function updateSong() {
 							});
 							fadeOut('#mic-icon')
 						});
+				}, error => {
+					console.error('Error decoding recording:', error);
+					audioContext.close();
+					fadeOut('#mic-icon');
+					songNotIdentified('Recording failed');
 				});
 			}
 			fileReader.readAsArrayBuffer(audioBlob)

@@ -5,7 +5,12 @@ const BassLevel = require('./bassLevel');
 class Microphone {
     constructor(audioPromise) {
         this.initialised = false;
+        this.closed = false;
         audioPromise.then(function (stream) {
+            // The visualiser was switched before the audio was ready
+            if (this.closed) {
+                return;
+            }
             this.audioContext = new AudioContext();
             this.microphone = this.audioContext.createMediaStreamSource(stream);
             this.analyser = this.audioContext.createAnalyser();
@@ -67,18 +72,17 @@ class Microphone {
         }
     }
 
+    // Repeats samples until there are enough. When they don't divide evenly, the extra repeats go to the lowest frequencies
     interpolateSamples(samples, targetArrayLength) {
-        let diff = targetArrayLength - samples.length;
-        let interpolatedSamples = [];
-        for (let i = 0; i < samples.length; i++) {
-            if (i < diff) {
-                interpolatedSamples.push(...Array(2).fill(samples[i] || 0));
-            } else {
-                interpolatedSamples.push(samples[i] || 0);
-            }
-        }
+        const repeats = Math.floor(targetArrayLength / samples.length);
+        const extra = targetArrayLength % samples.length;
+        return samples.flatMap((sample, i) => Array(i < extra ? repeats + 1 : repeats).fill(sample));
+    }
 
-        return interpolatedSamples;
+    // Browsers keep an audio context running until it's closed, even when nothing uses it any more
+    close() {
+        this.closed = true;
+        this.audioContext?.close();
     }
 }
 

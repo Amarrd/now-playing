@@ -16,7 +16,6 @@ class CircleVisualiser extends BaseVisualiser {
         this.frameCount = 0;
         this.currentColour = 0;
 
-        this.recalcTotal();
         this.centreOrigin();
         this.start();
     }
@@ -98,6 +97,7 @@ class CircleVisualiser extends BaseVisualiser {
     }
 
     updateControls() {
+        this.recalcTotal();
         this.gradientArray = new Gradient()
             .setColorGradient(...this.profile.gradientColours)
             .setMidpoint(500)
