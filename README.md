@@ -18,6 +18,7 @@ Requires Node.js. Install dependencies once with `npm install`, then:
 
 - `npm run dev` builds `bundle.js`, rebuilds on every change and serves the site at http://127.0.0.1:8000 with live reload.
 - `npm run build` writes a minified `bundle.js`.
+- `npm run lint` checks the code for likely mistakes with ESLint.
 
 To develop without music playing, add `?audio=synth` to the URL (e.g. http://127.0.0.1:8000/?audio=synth). A generated beat replaces the microphone, starting on your first click or key press. It's silent: only the visualisers hear it. See `synthAudio.js` to change the tempo, patterns or chords.
 

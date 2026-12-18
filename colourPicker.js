@@ -2,7 +2,7 @@ const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const utils = require('./utils');
 
-createColourGradientPicker = function (visualiser) {
+function createColourGradientPicker(visualiser) {
     let blockingDiv = document.createElement('div');
     let prompt = document.createElement('div');
     let buttons = document.createElement('div');
@@ -109,7 +109,7 @@ createColourGradientPicker = function (visualiser) {
 }
 
 
-createHuePicker = function (visualiser) {
+function createHuePicker(visualiser) {
     let blockingDiv = document.createElement('div');
     let prompt = document.createElement('div');
     let buttons = document.createElement('div');
@@ -177,7 +177,7 @@ createHuePicker = function (visualiser) {
     button.setAttribute('index', 0);
     button.setAttribute('hue', visualiser.profiles[visualiser.profileIndex].hue);
     button.textContent = " ";
-    button.style.backgroundColor = `hsl(${visualiser.profiles[visualiser.profileIndex].hue},100%,50%)`|| 'rgba(0, 0, 0, 0)';
+    button.style.backgroundColor = `hsl(${visualiser.profiles[visualiser.profileIndex].hue},100%,50%)`;
     button.style.margin = '5px';
     button.style.height = '50px';
     button.style.width = '50px';
@@ -198,7 +198,7 @@ createHuePicker = function (visualiser) {
 }
 
 
-gradientColourClicked = function (visualiser, colour) {
+function gradientColourClicked(visualiser, colour) {
     document.querySelector('#gradientButtons').childNodes.forEach(button => {
         button.setAttribute('currentColour', 'false');
         button.style.border = '2px solid #999997'
@@ -223,13 +223,13 @@ gradientColourClicked = function (visualiser, colour) {
 }
 
 
-hueColourClicked = function (visualiser, colourButton) {
+function hueColourClicked(visualiser, colourButton) {
     visualiser.profiles[visualiser.profileIndex].hue = Math.round(colourButton.getAttribute('hue'));
     utils.setOptions(visualiser)
     utils.updateColours(visualiser);
 }
 
-clearGradientColour = function () {
+function clearGradientColour() {
     document.querySelector('#gradientButtons').childNodes.forEach(colour => {
         if (colour.getAttribute('currentColour') === 'true') {
             colour.style.backgroundColor = 'rgba(0, 0, 0, 0)';
@@ -237,7 +237,7 @@ clearGradientColour = function () {
     })
 }
 
-closeColourGradientPicker = function (visualiser) {
+function closeColourGradientPicker(visualiser) {
     visualiser.profiles[visualiser.profileIndex].gradientColours = Array.from(document.querySelector('#gradientButtons').childNodes)
         .map(button => new iro.Color(button.style.backgroundColor).hexString)
         .filter(colour => colour != "#000000");
@@ -257,7 +257,7 @@ closeColourGradientPicker = function (visualiser) {
     document.body.removeChild(document.querySelector('#blockingDiv'))
 }
 
-closeHuePicker = function () {
+function closeHuePicker() {
     document.body.removeChild(document.querySelector('#huePicker'))
     document.body.removeChild(document.querySelector('#blockingDiv'))
 }

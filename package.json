@@ -5,7 +5,8 @@
   "description": "Audio visualiser with song identification via ACRCloud",
   "scripts": {
     "build": "esbuild script.js --bundle --format=iife --minify --outfile=bundle.js",
-    "dev": "esbuild script.js --bundle --format=iife --sourcemap --outfile=bundle.js --watch --servedir=. --serve=127.0.0.1:8000"
+    "dev": "esbuild script.js --bundle --format=iife --sourcemap --outfile=bundle.js --watch --servedir=. --serve=127.0.0.1:8000",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@jaames/iro": "5.5.2",
@@ -13,6 +14,9 @@
     "javascript-color-gradient": "2.4.4"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   }
 }

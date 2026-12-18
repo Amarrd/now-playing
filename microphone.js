@@ -53,9 +53,7 @@ class Microphone {
         let interpolatedSamples = [];
         for (let i = 0; i < samples.length; i++) {
             if (i < diff) {
-                let array = Array(2).fill(samples[i] || 0);
-                interpolatedSamples.push(...array);
-                array = [];
+                interpolatedSamples.push(...Array(2).fill(samples[i] || 0));
             } else {
                 interpolatedSamples.push(samples[i] || 0);
             }

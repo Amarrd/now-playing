@@ -80,7 +80,7 @@ function updateSong() {
 				let audioContext = new AudioContext();
 				audioContext.decodeAudioData(arrayBuffer, (audioBuffer) => {
 					audioEncoder(audioBuffer, 'WAV',
-						function (progress) { },
+						function () { },
 						function (encodedAudio) {
 							if (debugRecording) {
 								saveToFile(encodedAudio, 'afterEncoding', '.wav')

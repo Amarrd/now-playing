@@ -1,6 +1,4 @@
-const iro = require('@jaames/iro');
-
-map = function (n, start1, stop1, start2, stop2, withinBounds) {
+function map(n, start1, stop1, start2, stop2, withinBounds) {
   const newval = (n - start1) / (stop1 - start1) * (stop2 - start2) + start2;
   if (!withinBounds) {
     return newval;
@@ -21,7 +19,7 @@ function profileStorageKey(visualiser, index = visualiser.profileIndex) {
   return `${visualiser.name}_profile_${index + 1}`;
 }
 
-loadProfiles = function (visualiser) {
+function loadProfiles(visualiser) {
   for (let i = 0; i < visualiser.profiles.length; i++) {
     const savedProfile = localStorage.getItem(profileStorageKey(visualiser, i));
     if (savedProfile) {
@@ -30,7 +28,7 @@ loadProfiles = function (visualiser) {
   }
 }
 
-setupProfiles = function (visualiser) {
+function setupProfiles(visualiser) {
   loadProfiles(visualiser);
 
   let profileContainer = document.querySelector('#profiles');
@@ -66,7 +64,7 @@ setupProfiles = function (visualiser) {
   profileContainer.style.top = height + 'px'
 }
 
-createNumberInput = function (visualiser, label, id, min, max) {
+function createNumberInput(visualiser, label, id, min, max) {
   let controls = document.querySelector('#controls');
 
   let labelElement = document.createElement('label');
@@ -86,7 +84,7 @@ createNumberInput = function (visualiser, label, id, min, max) {
   controls.appendChild(labelElement);
 }
 
-createSelectInput = function (visualiser, label, id, options) {
+function createSelectInput(visualiser, label, id, options) {
   let labelElement = document.createElement('label');
   labelElement.innerHTML = label;
   labelElement.htmlFor = id;
@@ -108,7 +106,7 @@ createSelectInput = function (visualiser, label, id, options) {
   controls.appendChild(labelElement);
 }
 
-changeProfile = function (visualiser, index) {
+function changeProfile(visualiser, index) {
   visualiser.profileIndex = index;
   console.log('Changed to profile ' + profileNumber(visualiser));
   setOptions(visualiser)
@@ -124,14 +122,14 @@ changeProfile = function (visualiser, index) {
   localStorage.setItem(`${visualiser.name}-profileIndex`, visualiser.profileIndex)
 }
 
-createProfileTitle = function () {
+function createProfileTitle() {
   let optionsTitle = document.createElement('h3');
   optionsTitle.id = 'controls-title';
   document.querySelector('#controls').appendChild(optionsTitle);
   document.querySelector('#controls').appendChild(document.createElement('br'));
 }
 
-setOptions = function (visualiser) {
+function setOptions(visualiser) {
   document.querySelector('#controls-title').innerHTML = 'Profile ' + profileNumber(visualiser);
   Object.keys(visualiser.profiles[visualiser.profileIndex]).forEach(key => {
     let control = document.querySelector(`#${key}`);
@@ -146,7 +144,7 @@ setOptions = function (visualiser) {
   });
 }
 
-changeOption = function (visualiser, option) {
+function changeOption(visualiser, option) {
   if (visualiser.name === 'flow field' && option.id === 'particles') {
     let particleDiff = visualiser.profiles[visualiser.profileIndex][option.id] - option.value;
     visualiser.profiles[visualiser.profileIndex][option.id] = option.value;
@@ -159,7 +157,7 @@ changeOption = function (visualiser, option) {
   updateColours(visualiser);
 }
 
-updateColours = function (visualiser) {
+function updateColours(visualiser) {
   let hue = visualiser.getProfileHue();
   let controlColour = `hsl( ${hue}, 100%, 80%)`;
   let profileColour = `hsl( ${hue}, 100%, 30%, 0.7)`;
@@ -208,7 +206,7 @@ updateColours = function (visualiser) {
   })
 }
 
-saveProfile = function (visualiser) {
+function saveProfile(visualiser) {
   let profile = JSON.stringify(visualiser.profiles[visualiser.profileIndex]);
   localStorage.setItem(profileStorageKey(visualiser), profile);
   console.log('Saved profile ' + profileNumber(visualiser));
@@ -216,7 +214,7 @@ saveProfile = function (visualiser) {
   createSnackBar(visualiser, 'Saved');
 }
 
-resetProfile = function (visualiser) {
+function resetProfile(visualiser) {
   visualiser.profiles[visualiser.profileIndex] = JSON.parse(JSON.stringify(visualiser.defaultProfiles[visualiser.profileIndex]));
   changeProfile(visualiser, visualiser.profileIndex);
   localStorage.removeItem(profileStorageKey(visualiser));
@@ -224,7 +222,7 @@ resetProfile = function (visualiser) {
   createSnackBar(visualiser, 'Reset');
 }
 
-createVisualiserTitle = function (visualiser) {
+function createVisualiserTitle(visualiser) {
   let snackbar = document.querySelector('#snackbarTop');
   let hue = visualiser.getProfileHue();
   snackbar.innerHTML = visualiser.name;
@@ -236,7 +234,7 @@ createVisualiserTitle = function (visualiser) {
   setTimeout(() => snackbar.className = snackbar.className.replace('show', ''), 4000);
 }
 
-createSnackBar = function (visualiser, action) {
+function createSnackBar(visualiser, action) {
   let snackbar = document.querySelector('#snackbar');
   let hue = visualiser.getProfileHue();
   snackbar.className = 'show';
@@ -248,7 +246,7 @@ createSnackBar = function (visualiser, action) {
   setTimeout(() => snackbar.className = snackbar.className.replace('show', ''), 3000);
 }
 
-createErrorSnackBar = function (error) {
+function createErrorSnackBar(error) {
   let snackbar = document.querySelector('#snackbar');
   snackbar.className = 'show';
   snackbar.innerHTML = error;
@@ -258,7 +256,7 @@ createErrorSnackBar = function (error) {
   setTimeout(() => snackbar.className = snackbar.className.replace('show', ''), 3000);
 }
 
-toggleProfileTransition = function (visualiser, value) {
+function toggleProfileTransition(visualiser, value) {
   clearInterval(visualiser.intervalFunction);
   visualiser.transitionInterval = value * 1000;
   if (visualiser.transitionInterval > 0) {
@@ -267,7 +265,7 @@ toggleProfileTransition = function (visualiser, value) {
   }
 }
 
-transitionProfile = function (visualiser, currentInterval) {
+function transitionProfile(visualiser, currentInterval) {
   if (visualiser.transitionInterval > 0 && currentInterval === visualiser.transitionInterval) {
     let index;
     if (visualiser.profileIndex === visualiser.defaultProfiles.length-1) {
@@ -279,7 +277,7 @@ transitionProfile = function (visualiser, currentInterval) {
   }
 }
 
-teardown = function (visualiser) {
+function teardown(visualiser) {
   visualiser.ctx.save();
   visualiser.ctx.setTransform(1, 0, 0, 1, 0, 0);
   visualiser.ctx.clearRect(0, 0, visualiser.canvas.width, visualiser.canvas.height);

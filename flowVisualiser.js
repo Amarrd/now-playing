@@ -65,6 +65,7 @@ class Visualiser {
     }
 
     setupControls() {
+        let controls = document.querySelector('#controls');
         let directions = {
             up: 'Up',
             down: 'Down',
