@@ -349,7 +349,7 @@ const keyActions = {
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
 	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
-	leftTrigger: 'previousVisualiser', rightTrigger: 'nextVisualiser', x: 'songDetails', y: 'identify', view: 'fullscreen',
+	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen',
 };
 
 const always = {
@@ -362,8 +362,9 @@ const whenClosed = {
 	...always,
 	left: () => nextVisualiser(-1),
 	right: () => nextVisualiser(1),
-	previous: () => nextProfile(-1),
-	next: () => nextProfile(1),
+	// Like changing channel. The bumpers and triggers are left free for performance controls
+	up: () => nextProfile(1),
+	down: () => nextProfile(-1),
 };
 const whenOpen = {
 	...always,
@@ -375,8 +376,8 @@ const whenOpen = {
 	back: () => panel.toggle(false),
 	previous: () => panel.nextTab(-1),
 	next: () => panel.nextTab(1),
-	previousVisualiser: () => nextVisualiser(-1),
-	nextVisualiser: () => nextVisualiser(1),
+	previousProfile: () => nextProfile(-1),
+	nextProfile: () => nextProfile(1),
 };
 const whenDialogOpen = {
 	back: () => document.querySelector('#closeColour, #cancelCredentials').click(),

@@ -40,9 +40,10 @@ class FlowEffect {
         this.counter += 0.01;
     }
 
-    render(context, volume) {
+    // thickness multiplies every line's width
+    render(context, volume, thickness = 1) {
         this.particles.forEach(particle => {
-            particle.draw(context);
+            particle.draw(context, thickness);
             particle.updateParticle(volume, this.options);
         })
     }

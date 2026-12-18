@@ -12,10 +12,10 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 |---|---|---|---|
 | M | Menu | Open | Close (so does Escape or B) |
 | Left / Right | D-pad or left stick | Switch visualiser | Adjust the highlighted control (hold to go faster) |
-| Up / Down | D-pad or left stick | | Move the highlight |
-| [ / ] | LB / RB | Switch profile | Switch tab |
+| Up / Down | D-pad or left stick | Switch profile | Move the highlight |
+| [ / ] | LB / RB | | Switch tab |
 | Enter | A | | Press the highlighted control |
-| | LT / RT | | Switch visualiser |
+| | LT / RT | | Switch profile |
 | S | X | Show or hide song details | Same |
 | | Y | Identify the song | Same |
 | F | View | Fullscreen on or off | Same |

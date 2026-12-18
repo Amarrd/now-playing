@@ -17,8 +17,8 @@ class FlowParticle {
         this.lineWidth = this.effect.options.lineWidth;
     }
 
-    draw(context) {
-        context.lineWidth = this.lineWidth;
+    draw(context, thickness) {
+        context.lineWidth = this.lineWidth * thickness;
         context.strokeStyle = this.colour;
         context.beginPath();
         context.moveTo(this.history[0].x, this.history[0].y)

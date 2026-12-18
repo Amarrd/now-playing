@@ -1,6 +1,9 @@
 const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
 
+const BIGGEST_SWELL = 4; // How many line widths a full bass hit adds, with Bass thickness at 100
+const SWELL_RISE_SECONDS = 0.04; // Short, but enough to swell rather than snap
+const SWELL_FALL_SECONDS = 0.12;
 const BIGGEST_KINK = 2; // Added to the bend by a full bass hit, with Bass kink at 100
 
 class FlowVisualiser extends BaseVisualiser {
@@ -9,6 +12,7 @@ class FlowVisualiser extends BaseVisualiser {
     constructor(audioPromise) {
         super(require("./flowDefaultProfiles.json"), audioPromise);
         this.maxV = 0;
+        this.swell = 0;
         this.effect = new Effect.FlowEffect(this.canvas, this.profile);
         this.effect.render(this.ctx, 1);
         this.start();
@@ -27,7 +31,16 @@ class FlowVisualiser extends BaseVisualiser {
         // On top of the normal bend, and separate from Curve so that gently curved profiles can use it too
         const kink = this.microphone.signals.bands.low.hit * this.profile.bassKink / 100 * BIGGEST_KINK;
         this.effect.updateEffect(normVolume, this.profile, kink);
-        this.effect.render(this.ctx, normVolume);
+        this.effect.render(this.ctx, normVolume, 1 + this.updateSwell() * this.profile.bassThickness / 100 * BIGGEST_SWELL);
+    }
+
+    // Follows the bass hits from 0 to 1, rounding off their sharp edges
+    updateSwell() {
+        const { signals, elapsed } = this.microphone;
+        const target = signals.bands.low.hit;
+        const seconds = target > this.swell ? SWELL_RISE_SECONDS : SWELL_FALL_SECONDS;
+        this.swell += (target - this.swell) * (1 - Math.exp(-elapsed / seconds));
+        return this.swell;
     }
 
     getNormalisedVolume(microphone) {
@@ -49,6 +62,7 @@ class FlowVisualiser extends BaseVisualiser {
         return [
             { key: 'particles', label: 'Particles', type: 'slider', tab: 'Shape', min: 1, max: 3000, step: 50, default: 2000 },
             { key: 'lineWidth', label: 'Line width', type: 'slider', tab: 'Shape', min: 1, max: 10, default: 1 },
+            { key: 'bassThickness', label: 'Bass thickness', type: 'slider', tab: 'Shape', min: 0, max: 100, step: 5, default: 0 },
             { key: 'zoom', label: 'Zoom', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 10 },
             { key: 'curve', label: 'Curve', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 10 },
             {
