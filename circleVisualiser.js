@@ -5,8 +5,10 @@ const iro = require('@jaames/iro');
 const colourPicker = require('./colourPicker')
 
 class CircleVisualiser extends BaseVisualiser {
+    static title = 'Circles';
+
     constructor(audioPromise) {
-        super('Circles', require('./circleDefaultProfiles.json'), audioPromise);
+        super(require('./circleDefaultProfiles.json'), audioPromise);
         this.directionModifier = 1;
         this.totalDots = 0;
         this.dotSizes = [];
@@ -81,35 +83,18 @@ class CircleVisualiser extends BaseVisualiser {
         }
     }
 
-    setupControls() {
-        let controls = document.querySelector('#controls');
-        let openColour = document.createElement('button');
-        openColour.id = 'addColours'
-        openColour.innerHTML = 'Configure Gradient'
-        openColour.className = 'controlButtons';
-        openColour.addEventListener('click', () => colourPicker.createColourGradientPicker(this));
-        controls.appendChild(openColour);
-
-        utils.createNumberInput(this, 'Ring Count', 'ringCount', 1, 30)
-        utils.createNumberInput(this, 'Ring Distance', 'ringDistance', 0, 100)
-        utils.createNumberInput(this, 'Dot Multiplier', 'dotModifier', 1, 30)
-        utils.createNumberInput(this, 'Dot Minimum', 'dotMin', 0, 100)
-        utils.createNumberInput(this, 'Dot Growth', 'dotGrowth', 0, 100)
-        utils.createNumberInput(this, 'Sensitivity', 'sensitivity', 0, 10);
-        utils.createNumberInput(this, 'Rotation Speed', 'rotationSpeed', -20, 20)
-
-        let alternateLabel = document.createElement('label');
-        alternateLabel.innerHTML = 'Alternate Rings ';
-        alternateLabel.htmlFor = 'alternateRings';
-
-        let alternateInput = document.createElement('input');
-        alternateInput.setAttribute('type', 'checkbox');
-        alternateInput.id = 'alternateRings';
-        alternateInput.setAttribute('name', 'alternateRings');
-        alternateInput.addEventListener('change', () => utils.changeOption(this, alternateInput));
-
-        alternateLabel.appendChild(alternateInput);
-        controls.appendChild(alternateLabel);
+    get settings() {
+        return [
+            { key: 'ringCount', label: 'Ring count', type: 'slider', tab: 'Shape', min: 1, max: 30, default: 10 },
+            { key: 'ringDistance', label: 'Ring distance', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 50 },
+            { key: 'dotModifier', label: 'Dot multiplier', type: 'slider', tab: 'Shape', min: 1, max: 30, default: 2 },
+            { key: 'dotMin', label: 'Dot minimum', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 5 },
+            { key: 'dotGrowth', label: 'Dot growth', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 40 },
+            { key: 'rotationSpeed', label: 'Rotation speed', type: 'slider', tab: 'Motion', min: -20, max: 20, default: 1 },
+            { key: 'alternateRings', label: 'Alternate rings', type: 'toggle', tab: 'Motion', default: true },
+            { key: 'sensitivity', label: 'Sensitivity', type: 'slider', tab: 'Motion', min: 0, max: 10, step: 0.5, default: 6 },
+            { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
+        ];
     }
 
     updateControls() {

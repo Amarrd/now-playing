@@ -6,11 +6,11 @@ const utils = require('./utils');
 const synthAudio = require('./synthAudio');
 const levelMeter = require('./levelMeter');
 const normaliser = require('./normaliser');
+const Panel = require('./panel');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
 
-var autoMode = false;
 // ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js). Add &sweep to turn it slowly down and up
 var audioPromise = new URLSearchParams(location.search).get('audio') === 'synth'
 	? synthAudio.synthStream(new URLSearchParams(location.search).has('sweep'))
@@ -22,25 +22,111 @@ var currentVisualiser;
 var identifyFunction;
 var visualisers = [FlowVisualiser, CircleVisualiser];
 var visualiserIndex = Number(localStorage.getItem('currentVisualiser')) || 0;
-var initialised = false;
+var panel;
+var transitionTimer;
 
 function startVisualiser() {
-	utils.createProfileTitle();
 	currentVisualiser = new visualisers[visualiserIndex](audioPromise);
-	utils.createVisualiserTitle(currentVisualiser)
-	if (!initialised) {
-		addSwitchButtons();
-		initialised = true;
+	panel.show({
+		header: visualiserPicker(),
+		tabs: [currentVisualiser.settingsSource, appSettings],
+		footer: profilePicker(currentVisualiser),
+	});
+	// The panel's header already shows the name
+	if (!panel.isOpen) {
+		utils.showTitle(currentVisualiser.name);
 	}
-	let container = document.querySelector('#controls-container');
-	container.style.opacity = 1;
-	let height = (window.innerHeight - container.offsetHeight) / 2;
-	container.style.top = height + 'px';
+	restartTransition();
+}
 
-	if (acrCloud.credentialsRequired()) {
-		document.querySelector('#autoToggle').style.display = 'none';
-		document.querySelector('#autoToggleLabel').style.display = 'none';
-		document.querySelector('#updateButton').innerHTML = 'Input ACR Credentials';
+function visualiserPicker() {
+	return {
+		settings: [{
+			key: 'visualiser', type: 'choice',
+			options: visualisers.map((visualiser, index) => ({ value: index, label: visualiser.title })),
+		}],
+		get: () => visualiserIndex,
+		set: (key, index) => selectVisualiser(index),
+	};
+}
+
+function profilePicker(visualiser) {
+	return {
+		settings: [
+			{ key: 'profile', type: 'dots', label: 'Profile', count: visualiser.profiles.length, hue: index => visualiser.getProfileHue(index) },
+			{
+				key: 'profileActions', type: 'buttons',
+				buttons: [
+					{ label: 'Save', run: () => utils.saveProfile(visualiser) },
+					{ label: 'Reset', run: () => { utils.resetProfile(visualiser); panel.refresh(); } },
+				],
+			},
+		],
+		get: () => visualiser.profileIndex,
+		set: (key, index) => selectProfile(index),
+	};
+}
+
+// Settings that stay the same whichever visualiser is showing
+const appValues = { autoIdentify: false, transition: 0 }; // transition is in minutes
+const appSettings = {
+	settings: [
+		{ key: 'credentials', label: 'Enter ACR credentials', type: 'action', tab: 'Song', visible: () => acrCloud.credentialsRequired(), run: enterCredentials },
+		{ key: 'identify', label: 'Identify song', type: 'action', tab: 'Song', visible: () => !acrCloud.credentialsRequired(), run: updateSong },
+		{ key: 'autoIdentify', label: 'Auto identify', type: 'toggle', tab: 'Song', visible: () => !acrCloud.credentialsRequired() },
+		{
+			key: 'transition', label: 'Change profile', type: 'notches', tab: 'General', stops: [0, 0.5, 1, 2, 5],
+			format: minutes => minutes === 0 ? 'Off' : `${minutes} min`,
+		},
+	],
+	get: key => appValues[key],
+	set: (key, value) => {
+		appValues[key] = value;
+		if (key === 'autoIdentify' && value) {
+			updateSong();
+		}
+		if (key === 'transition') {
+			restartTransition();
+		}
+	},
+};
+
+function enterCredentials() {
+	acrCloud.createCredentialsDialogue(() => panel.refresh());
+}
+
+function selectVisualiser(index) {
+	visualiserIndex = index;
+	localStorage.setItem('currentVisualiser', index);
+	currentVisualiser.teardown();
+	startVisualiser();
+}
+
+function selectProfile(index) {
+	currentVisualiser.selectProfile(index);
+	console.log('Changed to profile ' + utils.profileNumber(currentVisualiser));
+	panel.refresh();
+	restartTransition();
+}
+
+// The next one along in either direction, going round at the ends
+function step(index, direction, length) {
+	return (index + direction + length) % length;
+}
+
+function nextVisualiser(direction) {
+	selectVisualiser(step(visualiserIndex, direction, visualisers.length));
+}
+
+function nextProfile(direction) {
+	selectProfile(step(currentVisualiser.profileIndex, direction, currentVisualiser.profiles.length));
+}
+
+// Starts counting from now, so a profile always gets its full time
+function restartTransition() {
+	clearTimeout(transitionTimer);
+	if (appValues.transition > 0) {
+		transitionTimer = setTimeout(() => nextProfile(1), appValues.transition * 60 * 1000);
 	}
 }
 
@@ -52,7 +138,7 @@ function updateSong() {
 	}
 
 	if (acrCloud.credentialsRequired()) {
-		acrCloud.createCredentialsDialogue();
+		enterCredentials();
 		return;
 	}
 
@@ -140,7 +226,7 @@ function processResponse(response) {
 		fadeIn('#current-song')
 		delay = jsonObject.metadata.music[0].duration_ms - jsonObject.metadata.music[0].play_offset_ms;
 		setTimeout(() => fadeOut('#current-song'), delay)
-		if (autoMode) {
+		if (appValues.autoIdentify) {
 			delay = delay + 15000;
 			console.log('Setting detection delay to ' + delay + 'ms');
 			identifyFunction = setTimeout(() => updateSong(), delay);
@@ -152,7 +238,7 @@ function processResponse(response) {
 
 function songNotIdentified(reason) {
 	fadeOut('#current-song')
-	if (autoMode) {
+	if (appValues.autoIdentify) {
 		const delay = 60000
 		console.log(reason + ', setting detection delay to ' + delay + 'ms');
 		identifyFunction = setTimeout(() => updateSong(), delay);
@@ -190,46 +276,69 @@ function saveToFile(toDownload, name, extension) {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function toggleAuto() {
-	const autoToggle = document.querySelector('#autoToggle');
-	if (autoToggle.checked == true) {
-		updateSong();
-		autoMode = true;
-	} else {
-		autoMode = false;
+// What each key does, depending on whether the panel is open. The controller will call the same functions
+const closedKeys = {
+	ArrowLeft: () => nextVisualiser(-1),
+	ArrowRight: () => nextVisualiser(1),
+	'[': () => nextProfile(-1),
+	']': () => nextProfile(1),
+};
+const openKeys = {
+	ArrowUp: () => panel.move(-1),
+	ArrowDown: () => panel.move(1),
+	ArrowLeft: steps => panel.adjust(-1, steps),
+	ArrowRight: steps => panel.adjust(1, steps),
+	Enter: () => panel.activate(),
+	Escape: () => panel.toggle(false),
+	'[': () => panel.nextTab(-1),
+	']': () => panel.nextTab(1),
+};
+const FAST_AFTER_REPEATS = 15; // Holding a key down speeds up after this many repeats
+const FAST_STEPS = 5;
+let repeats = 0;
+
+// True when typing or using a dialog, which have their own use for the keys
+function keysInUse(event) {
+	return event.target.matches('input') || document.querySelector('#blockingDiv') !== null;
+}
+
+function keyPressed(event) {
+	if (keysInUse(event) || event.ctrlKey || event.metaKey || event.altKey) {
+		return;
+	}
+	repeats = event.repeat ? repeats + 1 : 0;
+	if (event.key.toLowerCase() === 'm' && !event.repeat) {
+		panel.toggle();
+		return;
+	}
+	const action = (panel.isOpen ? openKeys : closedKeys)[event.key];
+	if (!action) {
+		return;
+	}
+	event.preventDefault();
+	// Only moving and adjusting in the panel repeat: holding a key shouldn't race through visualisers or save repeatedly
+	if (!event.repeat || (panel.isOpen && event.key.startsWith('Arrow') && panel.focusedKey !== 'visualiser')) {
+		action(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
 	}
 }
 
-function toggleTransition() {
-	utils.toggleProfileTransition(currentVisualiser, document.querySelector('#profileTransition').value);
-}
-
-function canvasClicked() {
-	fade('#controls-container');
-	fade('#profiles');
-	fade('#credentialsPrompt')
-	fade('#leftSwitch')
-	fade('#rightSwitch')
-}
-
-document.onkeyup = function (e) {
-	if (e.key === "s") {
+function keyReleased(event) {
+	if (keysInUse(event)) {
+		return;
+	}
+	if (event.key === 's') {
 		fade('#current-song');
 	}
-	// Not while typing, e.g. in the credentials dialog
-	if (!e.target.matches('input')) {
-		if (e.key.toLowerCase() === 'l') {
-			levelMeter.toggle(audioPromise);
-		}
-		if (e.key.toLowerCase() === 'n') {
-			utils.createErrorSnackBar('Volume normalising ' + (normaliser.toggle() ? 'on' : 'off'));
-		}
+	if (event.key.toLowerCase() === 'l') {
+		levelMeter.toggle(audioPromise);
 	}
-	if (e.shiftKey && e.key === 'S') {
-		var blob = new Blob([JSON.stringify(currentVisualiser.profiles)], { type: 'application/json' });
+	if (event.key.toLowerCase() === 'n') {
+		utils.showToast('Volume normalising ' + (normaliser.toggle() ? 'on' : 'off'));
+	}
+	if (event.shiftKey && event.key === 'S') {
+		const blob = new Blob([JSON.stringify(currentVisualiser.profiles)], { type: 'application/json' });
 		saveToFile(blob, currentVisualiser.name + ' profiles', '.json')
 	}
-
 }
 
 function fadeIn(elementId) {
@@ -252,52 +361,11 @@ function fade(elementId) {
 	}
 }
 
-function addSwitchButtons() {
-	addSwitchButton('left');
-	addSwitchButton('right');
-}
-
-function addSwitchButton(direction) {
-	var button = document.createElement('button');
-	button.id = direction + 'Switch';
-	button.setAttribute('type', 'button');
-	button.setAttribute('value', 'left');
-	button.addEventListener('click', () => switchVisualiser(button.id));
-	button.innerHTML = direction === 'left' ? '&#8592;' : '&#8594;';
-	button.style.fontSize = '22px'
-	button.style.backgroundColor = 'rgba(0, 0, 0, 0.5)'
-	button.style.color = `hsl(${currentVisualiser.getProfileHue()}, 100%, 80%)`
-
-	document.body.appendChild(button);
-
-	button.style.position = 'fixed';
-	button.style.top = '10px';
-	button.style.setProperty(direction, '20px');
-	button.style.opacity = 1;
-	button.style.display = 'block';
-}
-
-function switchVisualiser(id) {
-	currentVisualiser.teardown();
-	if (id.includes('left')) {
-		visualiserIndex = visualiserIndex === 0 ? visualisers.length - 1 : visualiserIndex - 1;
-	} else {
-		visualiserIndex = visualiserIndex === visualisers.length - 1 ? visualiserIndex = 0 : visualiserIndex + 1;
-	}
-	startVisualiser();
-	utils.createVisualiserTitle(currentVisualiser);
-	localStorage.setItem('currentVisualiser', visualiserIndex);
-}
-
-// Attached once: these elements are in index.html, so they outlive visualiser switches
-function addPageListeners() {
-	document.querySelector('#myCanvas').addEventListener('click', canvasClicked);
-	document.querySelector('#profileTransition').addEventListener('change', toggleTransition);
-	document.querySelector('#autoToggle').addEventListener('click', toggleAuto);
-	document.querySelector('#updateButton').addEventListener('click', updateSong);
-}
-
 window.addEventListener('load', () => {
-	addPageListeners();
+	panel = new Panel(document.querySelector('#panel'));
+	document.querySelector('#myCanvas').addEventListener('click', () => panel.toggle());
+	document.addEventListener('keydown', keyPressed);
+	document.addEventListener('keyup', keyReleased);
 	startVisualiser();
+	utils.showToast('Click or press M for controls');
 });

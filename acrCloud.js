@@ -1,4 +1,5 @@
 const options = require('./acrConfig.json');
+const utils = require('./utils');
 
 const clearLocal = false;
 
@@ -15,7 +16,8 @@ function credentialsRequired() {
 	return !accessKey || !accessSecret;
 }
 
-function createCredentialsDialogue() {
+// onSaved is called once the credentials have been checked and stored
+function createCredentialsDialogue(onSaved) {
 	let prompt = document.createElement('div');
 	let keyInput = document.createElement('input');
 	let secretInput = document.createElement('input');
@@ -24,7 +26,6 @@ function createCredentialsDialogue() {
 	let cancel = document.createElement('button');
 	let blockingDiv = document.createElement('div');
 	let title = document.createElement('h4');
-	const colour = document.querySelector('#controls').style.color;
 
 	blockingDiv.id = 'blockingDiv';
 	blockingDiv.className = 'blockingDiv';
@@ -32,24 +33,19 @@ function createCredentialsDialogue() {
 
 	prompt.className = 'credentialsPrompt';
 	prompt.id = 'credentialsPrompt';
-	prompt.style.color = colour;
 	prompt.style.opacity = 1
 	title.innerHTML = 'Enter ACRCloud Credentials';
 	title.style.textAlign = 'center';
 	keyInput.id = 'keyInput';
 	keyInput.placeholder = 'Access Key';
-	keyInput.style.color = colour;
 	secretInput.id = 'secretInput';
 	secretInput.placeholder = 'Access Secret';
-	secretInput.style.color = colour;
 	buttons.className = 'credentialsButtons'
 	submit.innerHTML = 'Submit';
 	submit.id = 'submitCredentials';
-	submit.style.color = colour;
-	submit.addEventListener('click', () => submitCredentials());
+	submit.addEventListener('click', () => submitCredentials(onSaved));
 	cancel.innerHTML = 'Cancel';
 	cancel.id = 'cancelCredentials';
-	cancel.style.color = colour;
 	cancel.addEventListener('click', () => cancelCredentials());
 
 	buttons.appendChild(submit);
@@ -68,7 +64,7 @@ function createCredentialsDialogue() {
 	return;
 }
 
-function submitCredentials() {
+function submitCredentials(onSaved) {
 	let accessKey = document.querySelector('#keyInput').value;
 	let accessSecret = document.querySelector('#secretInput').value;
 	localStorage.setItem('accessKey', accessKey);
@@ -76,12 +72,11 @@ function submitCredentials() {
 	const audio = new Audio("test.wav")
 
 	identify(audio, function (body, err) {
-		let colour = document.querySelector('#current-song').style.color;
 		if (err) {
 			console.error('Error checking credentials:', err);
 			localStorage.removeItem('accessKey', accessKey);
 			localStorage.removeItem('accessSecret', accessSecret);
-			addSnackbar('Error checking credentials', colour);
+			utils.showToast('Error checking credentials');
 			return;
 		}
 		console.log('Credentials check response:', body);
@@ -89,14 +84,12 @@ function submitCredentials() {
 		if ([3001, 3014].includes(JSON.parse(body).status.code)) {
 			localStorage.removeItem('accessKey', accessKey);
 			localStorage.removeItem('accessSecret', accessSecret);
-			addSnackbar('Invalid credentials', colour);
+			utils.showToast('Invalid credentials');
 		} else {
 			document.body.removeChild(document.querySelector('#credentialsPrompt'));
 			document.body.removeChild(document.querySelector('#blockingDiv'));
-			document.querySelector('#autoToggle').style.display = 'inline';
-			document.querySelector('#autoToggleLabel').style.display = 'inline';
-			document.querySelector('#updateButton').innerHTML = 'identify song';
-			addSnackbar('Credentials saved', colour);
+			onSaved();
+			utils.showToast('Credentials saved');
 		}
 
 	});
@@ -131,14 +124,6 @@ async function identify(data, cb) {
 	} catch (err) {
 		cb(null, err);
 	}
-}
-
-function addSnackbar(text, colour) {
-	var snackbar = document.getElementById("snackbar");
-	snackbar.innerHTML = text;
-	snackbar.style.color = colour;
-	snackbar.className = "show";
-	setTimeout(function () { snackbar.className = snackbar.className.replace("show", ""); }, 3000);
 }
 
 function cancelCredentials() {

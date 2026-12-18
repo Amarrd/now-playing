@@ -8,9 +8,9 @@
             "#ca0cfa",
             "#edbbfa"
         ],
-        "sensitivity": "6",
+        "sensitivity": 6,
         "dotMin": 5,
-        "dotGrowth": "40",
+        "dotGrowth": 40,
         "dotModifier": 2,
         "ringCount": 10,
         "ringDistance": 50,
@@ -26,12 +26,12 @@
             "#bd00ff",
             "#ff0000"
         ],
-        "sensitivity": "6",
-        "dotMin": "5",
-        "dotGrowth": "30",
-        "dotModifier": "3",
-        "ringCount": "23",
-        "ringDistance": "38",
+        "sensitivity": 6,
+        "dotMin": 5,
+        "dotGrowth": 30,
+        "dotModifier": 3,
+        "ringCount": 23,
+        "ringDistance": 38,
         "alternateRings": false,
         "rotationSpeed": 1
     },
@@ -44,14 +44,14 @@
             "#fc0f0f",
             "#fc8800"
         ],
-        "sensitivity": "6",
+        "sensitivity": 6,
         "dotMin": 5,
         "dotGrowth": 30,
-        "dotModifier": "10",
-        "ringCount": "10",
-        "ringDistance": "54",
+        "dotModifier": 10,
+        "ringCount": 10,
+        "ringDistance": 54,
         "alternateRings": true,
-        "rotationSpeed": "2"
+        "rotationSpeed": 2
     },
     {
         "gradientColours": [
@@ -62,14 +62,14 @@
             "#212333",
             "#69e7f5"
         ],
-        "sensitivity": "5",
+        "sensitivity": 5,
         "dotMin": 5,
         "dotGrowth": 30,
-        "dotModifier": "1",
-        "ringCount": "19",
-        "ringDistance": "43",
+        "dotModifier": 1,
+        "ringCount": 19,
+        "ringDistance": 43,
         "alternateRings": true,
-        "rotationSpeed": "1"
+        "rotationSpeed": 1
     },
     {
         "gradientColours": [
@@ -80,12 +80,12 @@
             "#ce84e8",
             "#ffd645"
         ],
-        "sensitivity": "6",
-        "dotMin": "0",
-        "dotGrowth": "50",
-        "dotModifier": "4",
-        "ringCount": "6",
-        "ringDistance": "69",
+        "sensitivity": 6,
+        "dotMin": 0,
+        "dotGrowth": 50,
+        "dotModifier": 4,
+        "ringCount": 6,
+        "ringDistance": 69,
         "alternateRings": false,
         "rotationSpeed": 2
     },
@@ -96,9 +96,9 @@
             "#edc988",
             "#607d8b"
         ],
-        "sensitivity": "6",
+        "sensitivity": 6,
         "dotMin": 5,
-        "dotGrowth": "25",
+        "dotGrowth": 25,
         "dotModifier": 5,
         "ringCount": 13,
         "ringDistance": 58,

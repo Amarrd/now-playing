@@ -19,176 +19,27 @@ function profileStorageKey(visualiser, index = visualiser.profileIndex) {
   return `${visualiser.name}_profile_${index + 1}`;
 }
 
+// Profiles used to be saved with numbers as text, which breaks addition: 5 + "5" is "55"
+function textToNumbers(profile) {
+  for (const [key, value] of Object.entries(profile)) {
+    if (typeof value === 'string' && value.trim() !== '' && !isNaN(value)) {
+      profile[key] = Number(value);
+    }
+  }
+  return profile;
+}
+
+// The saved copy of each profile on top of its defaults, which fill in settings added since it was saved
 function loadProfiles(visualiser) {
-  for (let i = 0; i < visualiser.profiles.length; i++) {
-    const savedProfile = localStorage.getItem(profileStorageKey(visualiser, i));
-    if (savedProfile) {
-      visualiser.profiles[i] = JSON.parse(savedProfile);
-    }
-  }
-}
-
-function setupProfiles(visualiser) {
-  let profileContainer = document.querySelector('#profiles');
-  profileContainer.style.opacity = 1;
-  for (let profileIndex = 0; profileIndex < visualiser.profiles.length; profileIndex++) {
-    let button = document.createElement('button');
-    let profileHue = visualiser.getProfileHue(profileIndex);
-    let profileColour = `hsl( ${profileHue}, 100%, 30%, 0.7)`;
-    button.id = 'profile-' + Number(profileIndex + 1) + '-button';
-    button.textContent = Number(profileIndex + 1);
-    button.style.backgroundColor = profileColour;
-    button.addEventListener('click', () => changeProfile(visualiser, profileIndex))
-    profileContainer.appendChild(button);
-  }
-
-  let saveButton = document.createElement('button');
-  saveButton.id = 'saveButton';
-  saveButton.className = 'fa fa-save';
-  saveButton.addEventListener('click', () => saveProfile(visualiser))
-  saveButton.style.backgroundColor = `hsl( ${visualiser.profiles[0].hue}, 100%, 30%, 0.7)`;
-
-  let resetButton = document.createElement('button');
-  resetButton.id = 'resetButton';
-  resetButton.className = 'fa fa-undo';
-  resetButton.addEventListener('click', () => resetProfile(visualiser))
-  resetButton.style.backgroundColor = `hsl( ${visualiser.profiles[0].hue}, 100%, 30%, 0.7)`;
-
-  profileContainer.appendChild(document.createElement('br'));
-  profileContainer.appendChild(saveButton);
-  profileContainer.appendChild(resetButton);
-
-  let height = (window.innerHeight - profileContainer.offsetHeight) / 2;
-  profileContainer.style.top = height + 'px'
-}
-
-function createNumberInput(visualiser, label, id, min, max) {
-  let controls = document.querySelector('#controls');
-
-  let labelElement = document.createElement('label');
-  labelElement.innerHTML = label;
-  labelElement.htmlFor = id;
-  labelElement.id = id + 'Label'
-
-  let inputElement = document.createElement('input');
-  inputElement.setAttribute('type', 'number');
-  inputElement.id = id;
-  inputElement.setAttribute('name', id);
-  inputElement.setAttribute('min', min)
-  inputElement.setAttribute('max', max)
-  inputElement.addEventListener('change', () => changeOption(visualiser, inputElement))
-
-  labelElement.appendChild(inputElement);
-  controls.appendChild(labelElement);
-}
-
-function createSelectInput(visualiser, label, id, options) {
-  let labelElement = document.createElement('label');
-  labelElement.innerHTML = label;
-  labelElement.htmlFor = id;
-
-  let select = document.createElement('select');
-  select.id = id;
-  select.addEventListener('change', () => changeOption(visualiser, select))
-
-  for (const [key, value] of Object.entries(options)) {
-    let option = document.createElement('option');
-    option.id = key;
-    option.value = key;
-    option.innerHTML = value;
-    select.appendChild(option);
-  }
-
-  let controls = document.querySelector('#controls');
-  labelElement.appendChild(select);
-  controls.appendChild(labelElement);
-}
-
-function changeProfile(visualiser, index) {
-  visualiser.profileIndex = index;
-  console.log('Changed to profile ' + profileNumber(visualiser));
-  setOptions(visualiser)
-  updateColours(visualiser);
-  toggleProfileTransition(visualiser, document.querySelector('#profileTransition').value)
-  visualiser.updateControls();
-  localStorage.setItem(`${visualiser.name}-profileIndex`, visualiser.profileIndex)
-}
-
-function createProfileTitle() {
-  let optionsTitle = document.createElement('h3');
-  optionsTitle.id = 'controls-title';
-  document.querySelector('#controls').appendChild(optionsTitle);
-  document.querySelector('#controls').appendChild(document.createElement('br'));
-}
-
-function setOptions(visualiser) {
-  document.querySelector('#controls-title').innerHTML = 'Profile ' + profileNumber(visualiser);
-  Object.keys(visualiser.profile).forEach(key => {
-    let control = document.querySelector(`#${key}`);
-    if (!control) {
-      return;
-    }
-    if (control.type === 'checkbox') {
-      control.checked = visualiser.profile[key];
-    } else {
-      control.value = visualiser.profile[key];
-    }
+  return visualiser.defaultProfiles.map((defaults, index) => {
+    const saved = localStorage.getItem(profileStorageKey(visualiser, index));
+    return { ...structuredClone(defaults), ...(saved ? textToNumbers(JSON.parse(saved)) : {}) };
   });
 }
 
-function changeOption(visualiser, option) {
-  visualiser.profile[option.id] = option.type === 'checkbox' ? option.checked : option.value;
-  visualiser.updateControls();
-  updateColours(visualiser);
-}
-
-function updateColours(visualiser) {
-  let hue = visualiser.getProfileHue();
-  let controlColour = `hsl( ${hue}, 100%, 80%)`;
-  let profileColour = `hsl( ${hue}, 100%, 30%, 0.7)`;
-
-  document.querySelector('#mic-icon').style.color = controlColour;
-  document.querySelector('#current-song').style.color = controlColour;
-  document.querySelector('#updateButton').style.color = controlColour;
-  document.querySelector('#snackbar').style.color = controlColour;
-  document.querySelector('#snackbarTop').style.color = controlColour;
-  document.querySelector('#saveButton').style.backgroundColor = profileColour;
-  document.querySelector('#resetButton').style.backgroundColor = profileColour;
-  document.querySelector('#profile-' + profileNumber(visualiser) + '-button').style.backgroundColor = profileColour;
-
-  if (document.querySelector('#rightSwitch')) {
-    document.querySelector('#leftSwitch').style.color = controlColour;
-    document.querySelector('#rightSwitch').style.color = controlColour;
-  }
-
-  if (document.querySelector('#gradientPicker')) {
-    document.querySelector('#gradientPicker').style.color = controlColour;
-    document.querySelector('#clearColour').style.color = controlColour;
-    document.querySelector('#closeColour').style.color = controlColour;
-  }
-
-  if (document.querySelector('#huePicker')) {
-    document.querySelector('#huePicker').style.color = controlColour;
-    document.querySelector('#closeColour').style.color = controlColour;
-  }
-
-  let controlsToUpdate = ['#controls', '#global-controls']
-
-  controlsToUpdate.forEach(controls => {
-    let controlElement = document.querySelector(controls);
-    controlElement.style.color = controlColour;
-    controlElement.childNodes.forEach(element => {
-      if (element.nodeName === 'LABEL') {
-        element.childNodes.forEach(child => {
-          if (child.nodeName === 'INPUT' || child.nodeName === 'SELECT') child.style.color = controlColour;
-        })
-      }
-      if (element.nodeName === 'BUTTON') {
-        element.style.color = controlColour;
-
-      }
-    })
-  })
+// Everything on screen takes its colour from this (see the variables at the top of style.css)
+function updateTheme(visualiser) {
+  document.documentElement.style.setProperty('--hue', visualiser.getProfileHue());
 }
 
 function saveProfile(visualiser) {
@@ -196,74 +47,36 @@ function saveProfile(visualiser) {
   localStorage.setItem(profileStorageKey(visualiser), profile);
   console.log('Saved profile ' + profileNumber(visualiser));
   console.log(profile);
-  createSnackBar(visualiser, 'Saved');
+  showToast('Profile ' + profileNumber(visualiser) + ' saved');
 }
 
 function resetProfile(visualiser) {
-  visualiser.profiles[visualiser.profileIndex] = JSON.parse(JSON.stringify(visualiser.defaultProfiles[visualiser.profileIndex]));
-  changeProfile(visualiser, visualiser.profileIndex);
+  visualiser.profiles[visualiser.profileIndex] = structuredClone(visualiser.defaultProfiles[visualiser.profileIndex]);
   localStorage.removeItem(profileStorageKey(visualiser));
+  visualiser.selectProfile(visualiser.profileIndex);
   console.log('Reset profile ' + profileNumber(visualiser));
-  createSnackBar(visualiser, 'Reset');
+  showToast('Profile ' + profileNumber(visualiser) + ' reset');
 }
 
-function createVisualiserTitle(visualiser) {
-  let snackbar = document.querySelector('#snackbarTop');
-  let hue = visualiser.getProfileHue();
-  snackbar.innerHTML = visualiser.name;
-  snackbar.className = 'show';
+const toastTimers = {};
 
-  let width = (window.innerWidth - snackbar.offsetWidth) / 2;
-  snackbar.style.color = `hsl( ${hue}, 100%, 80%)`
-  snackbar.style.left = width + 'px';
-  setTimeout(() => snackbar.className = snackbar.className.replace('show', ''), 4000);
+function show(id, text, milliseconds) {
+  const toast = document.getElementById(id);
+  toast.textContent = text;
+  // Restarts the animation if it's already showing: reading offsetWidth makes the browser apply the removal first
+  toast.classList.remove('show');
+  void toast.offsetWidth;
+  toast.classList.add('show');
+  clearTimeout(toastTimers[id]);
+  toastTimers[id] = setTimeout(() => toast.classList.remove('show'), milliseconds);
 }
 
-function createSnackBar(visualiser, action) {
-  let snackbar = document.querySelector('#snackbar');
-  let hue = visualiser.getProfileHue();
-  snackbar.className = 'show';
-  snackbar.innerHTML = 'Profile ' + profileNumber(visualiser) + ' ' + action;
-
-  let width = (window.innerWidth - snackbar.offsetWidth) / 2;
-  snackbar.style.color = `hsl( ${hue}, 100%, 80%)`
-  snackbar.style.left = width + 'px';
-  setTimeout(() => snackbar.className = snackbar.className.replace('show', ''), 3000);
+function showToast(text) {
+  show('snackbar', text, 3000);
 }
 
-function createErrorSnackBar(error) {
-  let snackbar = document.querySelector('#snackbar');
-  snackbar.className = 'show';
-  snackbar.innerHTML = error;
-
-  let width = (window.innerWidth - snackbar.offsetWidth) / 2;
-  snackbar.style.left = width + 'px';
-  setTimeout(() => snackbar.className = snackbar.className.replace('show', ''), 3000);
+function showTitle(text) {
+  show('snackbarTop', text, 4000);
 }
 
-function toggleProfileTransition(visualiser, value) {
-  clearInterval(visualiser.intervalFunction);
-  visualiser.transitionInterval = value * 1000;
-  if (visualiser.transitionInterval > 0) {
-    console.log('Triggering profile transitions every ' + visualiser.transitionInterval + 'ms');
-    visualiser.intervalFunction = setInterval(() => transitionProfile(visualiser, visualiser.transitionInterval), visualiser.transitionInterval);
-  }
-}
-
-function transitionProfile(visualiser, currentInterval) {
-  if (visualiser.transitionInterval > 0 && currentInterval === visualiser.transitionInterval) {
-    let index;
-    if (visualiser.profileIndex === visualiser.defaultProfiles.length-1) {
-      index = 0;
-    } else {
-      index = visualiser.profileIndex + 1;
-    }
-    changeProfile(visualiser, index);
-  }
-}
-
-module.exports = {
-  map, loadProfiles, setupProfiles, changeProfile, createProfileTitle, createErrorSnackBar, setOptions, changeOption,
-  updateColours, createVisualiserTitle, createNumberInput, createSelectInput, saveProfile, resetProfile, toggleProfileTransition
-}
-
+module.exports = { map, profileNumber, loadProfiles, updateTheme, saveProfile, resetProfile, showToast, showTitle }

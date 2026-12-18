@@ -9,7 +9,6 @@ function createColourGradientPicker(visualiser) {
     let close = document.createElement('button');
     let clear = document.createElement('button');
     let title = document.createElement('h4');
-    const colour = document.querySelector('#controls').style.color;
 
     blockingDiv.id = 'blockingDiv';
     blockingDiv.className = 'blockingDiv';
@@ -17,7 +16,6 @@ function createColourGradientPicker(visualiser) {
 
     prompt.className = 'credentialsPrompt';
     prompt.id = 'gradientPicker';
-    prompt.style.color = colour;
     prompt.style.opacity = 1;
 
     title.innerHTML = 'Gradient Creator';
@@ -25,14 +23,12 @@ function createColourGradientPicker(visualiser) {
 
     clear.innerHTML = 'Clear';
     clear.id = 'clearColour';
-    clear.style.color = colour;
     clear.style.float = 'left';
     clear.style.marginLeft = '20px';
     clear.addEventListener('click', () => clearGradientColour());
 
     close.innerHTML = 'Close';
     close.id = 'closeColour';
-    close.style.color = colour;
     close.style.float = 'right';
     close.style.marginRight = '20px';
     close.addEventListener('click', () => closeColourGradientPicker(visualiser));
@@ -109,95 +105,6 @@ function createColourGradientPicker(visualiser) {
 }
 
 
-function createHuePicker(visualiser) {
-    let blockingDiv = document.createElement('div');
-    let prompt = document.createElement('div');
-    let buttons = document.createElement('div');
-    let close = document.createElement('button');
-    let title = document.createElement('h4');
-    const colour = document.querySelector('#controls').style.color;
-
-    blockingDiv.id = 'blockingDiv';
-    blockingDiv.className = 'blockingDiv';
-    document.body.appendChild(blockingDiv);
-
-    prompt.className = 'credentialsPrompt';
-    prompt.id = 'huePicker';
-    prompt.style.color = colour;
-    prompt.style.opacity = 1;
-
-    title.innerHTML = 'Hue Picker';
-    title.style.textAlign = 'center';
-
-    close.innerHTML = 'Close';
-    close.id = 'closeColour';
-    close.style.color = colour;
-    close.style.float = 'right';
-    close.style.marginRight = '20px';
-    close.addEventListener('click', () => closeHuePicker());
-
-    document.body.appendChild(prompt);
-    prompt.appendChild(title);
-    prompt.appendChild(document.createElement('br'));
-
-
-    visualiser.sliderPicker = new iro.ColorPicker("#huePicker", {
-        width: 350,
-        color: `hsl(${visualiser.profile.hue}, 50%, 100%)`,
-        borderWidth: 3,
-        borderColor: "black",
-        layout: [
-            {
-                component: iro.ui.Slider,
-                options: {
-                    sliderType: 'hue'
-                }
-            }
-        ]
-    });
-
-    visualiser.sliderPicker.on('color:change', function (colour) {
-        let colourButton = Array.from(document.querySelector('#gradientButtons').childNodes)
-            .find(button => button.getAttribute('currentColour') === 'true')
-        if (!colourButton) {
-            return;
-        }
-        colourButton.style.backgroundColor = `hsl(${colour.hue}, 100%, 50%)`;
-        colourButton.setAttribute('hue', colour.hue)
-        hueColourClicked(visualiser, colourButton);
-    });
-
-    let gradientButtons = document.createElement('div');
-    gradientButtons.className = 'gradientButtons';
-    gradientButtons.id = 'gradientButtons';
-    gradientButtons.style.alignSelf = 'center'
-    let button = document.createElement('button');
-    let colourNumber = 1;
-    button.id = 'colour-' + colourNumber + '-button';
-    button.setAttribute('index', 0);
-    button.setAttribute('hue', visualiser.profile.hue);
-    button.textContent = " ";
-    button.style.backgroundColor = `hsl(${visualiser.profile.hue},100%,50%)`;
-    button.style.margin = '5px';
-    button.style.height = '50px';
-    button.style.width = '50px';
-
-    button.addEventListener('click', () => hueColourClicked(visualiser, button));
-    button.setAttribute('currentColour', 'true');
-    button.style.border = '3px solid #e7e7e7';
-    gradientButtons.appendChild(button);
-
-    prompt.appendChild(gradientButtons);
-    buttons.appendChild(close);
-    prompt.appendChild(buttons);
-
-    let height = (window.innerHeight - prompt.offsetHeight) / 2;
-    let width = (window.innerWidth - prompt.offsetWidth) / 2;
-    prompt.style.top = height + 'px';
-    prompt.style.left = width + 'px';
-}
-
-
 function gradientColourClicked(visualiser, colour) {
     document.querySelector('#gradientButtons').childNodes.forEach(button => {
         button.setAttribute('currentColour', 'false');
@@ -219,15 +126,9 @@ function gradientColourClicked(visualiser, colour) {
         .setMidpoint(500)
         .getColors();
 
-    utils.updateColours(visualiser);
+    utils.updateTheme(visualiser);
 }
 
-
-function hueColourClicked(visualiser, colourButton) {
-    visualiser.profile.hue = Math.round(colourButton.getAttribute('hue'));
-    utils.setOptions(visualiser)
-    utils.updateColours(visualiser);
-}
 
 function clearGradientColour() {
     document.querySelector('#gradientButtons').childNodes.forEach(colour => {
@@ -243,7 +144,7 @@ function closeColourGradientPicker(visualiser) {
         .filter(colour => colour != "#000000");
 
     if (visualiser.profile.gradientColours.length < 2) {
-        utils.createErrorSnackBar('At least two colours are required')
+        utils.showToast('At least two colours are required')
         return;
     }
 
@@ -252,16 +153,11 @@ function closeColourGradientPicker(visualiser) {
         .setMidpoint(500)
         .getColors();
 
-    utils.updateColours(visualiser);
+    utils.updateTheme(visualiser);
     document.body.removeChild(document.querySelector('#gradientPicker'))
     document.body.removeChild(document.querySelector('#blockingDiv'))
 }
 
-function closeHuePicker() {
-    document.body.removeChild(document.querySelector('#huePicker'))
-    document.body.removeChild(document.querySelector('#blockingDiv'))
-}
-
 module.exports = {
-    createColourGradientPicker, createHuePicker
+    createColourGradientPicker
 }

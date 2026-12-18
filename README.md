@@ -2,11 +2,16 @@
 
 A visualiser that adds profiles and control functionality to a range of JS canvas-based animations. It can optionally provide song information via an integration with ACRCloud.
 
-Visualiser types can be cycled through using the arrows on the top left and right of the window.
+Click the visuals or press 'M' to open the controls. From there you can switch visualiser, pick one of its profiles, and edit, save or reset it. If a song has been detected, details can be toggled by pressing 'S'.
 
-Profiles can be edited and saved, with an option to restore to the default. 
-
-Controls can be toggled by clicking anywhere on the screen. If a song has been detected, details can be toggled by pressing 'S'.
+| Key | Panel closed | Panel open |
+|---|---|---|
+| M | Open | Close (so does Escape) |
+| Left / Right | Switch visualiser | Adjust the highlighted control (hold to go faster) |
+| Up / Down | | Move the highlight |
+| [ / ] | Switch profile | Switch tab |
+| Enter | | Press the highlighted control |
+| Shift+S | Download the profiles as a file | Same |
 
 An access key & access secret will be required to use the identification functionality. Accounts with a free trial, plus a limited number of free requests, can be created at [ACR's website](https://www.acrcloud.com/). Keys should be created for an 'Audio & Video Recognition' project.
 
@@ -15,6 +20,16 @@ Press 'L' to show or hide an input level meter, for setting the gain of whatever
 Press 'N' to turn volume normalising on or off (on by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
 
 Access credentials and saved profiles are stored in your browser's local storage.
+
+## Adding a control
+
+Each visualiser lists its settings, and the panel builds the controls from the list. Adding one is a line in `settings`, e.g. in `circleVisualiser.js`:
+
+```js
+{ key: 'ringCount', label: 'Ring count', type: 'slider', tab: 'Shape', min: 1, max: 30, default: 10 }
+```
+
+Read it when drawing with `this.profile.ringCount`. `default` is used by any profile that doesn't have the setting yet, and a new `tab` name creates the tab. The types are listed in `controls/index.js`. Settings shared by every visualiser are in `appSettings` in `script.js`.
 
 ## Building
 

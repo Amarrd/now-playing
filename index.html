@@ -26,22 +26,7 @@
 		<p class="albumYear" id="albumYear"></p>
 	</div>
 	<div id="snackbarTop"></div>
-	<div class="profiles" id="profiles">
-	</div>
-	<div class="controls-container" id="controls-container">
-		<div class="controls-child visualiser" id="controls">
-		</div>
-		<div class="controls-child global" id="global-controls">
-			<label class="profileTransition" for="profileTransition" id="profileTransitionLabel">Transition (s)
-				<input type="number" id="profileTransition" name="profileTransition" min="0" max="360" value=0>
-			</label>
-			<label class="autoToggle" for="autoToggle" id="autoToggleLabel">
-				<input type="checkbox" id="autoToggle" name="autoToggle"> Auto Identify
-				<span class="checkmark"></span>
-			</label>
-			<button id="updateButton" class="controlButtons">Identify Song</button>
-		</div>
-	</div>
+	<div class="panel" id="panel"></div>
 	<div id="snackbar"></div>
 	<i class="fa fa-microphone fa-2x mic-icon" id='mic-icon' style="font-size: 75%;"></i>
 	<audio id="sample" src="test.wav"></audio>

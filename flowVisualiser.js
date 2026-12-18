@@ -1,11 +1,11 @@
 const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
-const utils = require('./utils')
-const colourPicker = require('./colourPicker')
 
 class FlowVisualiser extends BaseVisualiser {
+    static title = 'Flow Field';
+
     constructor(audioPromise) {
-        super('Flow Field', require("./flowDefaultProfiles.json"), audioPromise);
+        super(require("./flowDefaultProfiles.json"), audioPromise);
         this.maxV = 0;
         this.effect = new Effect.FlowEffect(this.canvas, this.profile);
         this.effect.render(this.ctx, 1);
@@ -41,31 +41,27 @@ class FlowVisualiser extends BaseVisualiser {
         return normVolume || 0;
     }
 
-    setupControls() {
-        let controls = document.querySelector('#controls');
-        let directions = {
-            up: 'Up',
-            down: 'Down',
-            left: 'Left',
-            right: 'Right',
-        }
-
-        let openColour = document.createElement('button');
-        openColour.id = 'addColours'
-        openColour.innerHTML = 'Change Hue'
-        openColour.className = 'controlButtons';
-        openColour.addEventListener('click', () => colourPicker.createHuePicker(this));
-        controls.appendChild(openColour);
-
-        utils.createNumberInput(this, 'Hue Shift', 'hueShift', 1, 360)
-        utils.createNumberInput(this, 'Sensitivity', 'volume', 1, 200)
-        utils.createNumberInput(this, 'Curve', 'curve', 0, 100)
-        utils.createNumberInput(this, 'Zoom', 'zoom', 0, 100)
-        utils.createNumberInput(this, 'Particles', 'particles', 1, 3000)
-        utils.createNumberInput(this, 'Line Width', 'lineWidth', 1, 10)
-        utils.createNumberInput(this, 'Horizontal Scroll', 'xAdjustment', -10, 10)
-        utils.createNumberInput(this, 'Vertical scroll', 'yAdjustment', -10, 10)
-        utils.createSelectInput(this, 'Direction', 'direction', directions)
+    get settings() {
+        return [
+            { key: 'particles', label: 'Particles', type: 'slider', tab: 'Shape', min: 1, max: 3000, step: 50, default: 2000 },
+            { key: 'lineWidth', label: 'Line width', type: 'slider', tab: 'Shape', min: 1, max: 10, default: 1 },
+            { key: 'zoom', label: 'Zoom', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 10 },
+            { key: 'curve', label: 'Curve', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 10 },
+            {
+                key: 'direction', label: 'Direction', type: 'choice', tab: 'Motion', default: 'right',
+                options: [
+                    { value: 'up', label: 'Up' },
+                    { value: 'down', label: 'Down' },
+                    { value: 'left', label: 'Left' },
+                    { value: 'right', label: 'Right' },
+                ],
+            },
+            { key: 'xAdjustment', label: 'Horizontal scroll', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 0 },
+            { key: 'yAdjustment', label: 'Vertical scroll', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 0 },
+            { key: 'volume', label: 'Sensitivity', type: 'slider', tab: 'Motion', min: 1, max: 200, default: 80 },
+            { key: 'hue', label: 'Hue', type: 'hue', tab: 'Colour', default: 180 },
+            { key: 'hueShift', label: 'Hue shift', type: 'slider', tab: 'Colour', min: -360, max: 360, step: 5, default: 40 },
+        ];
     }
 
     updateControls() {
