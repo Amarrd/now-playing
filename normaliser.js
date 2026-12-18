@@ -1,7 +1,8 @@
 // Automatic volume control for the visualisers: evens out the input level so they look similar at any amp volume.
-// Off by default, toggled with N. Song recognition and the level meter don't use it.
+// On by default, toggled with N. Song recognition and the level meter don't use it.
 
 const TARGET_DB = -15; // Where the music is brought to: about the level at the loudest listening volume
+const START_DB = -30; // Assumed level until there's music to measure: about the normal listening volume
 const STRENGTH = 0.75; // How much of the difference to even out: 1 is all of it, lower lets the amp volume show through
 const GATE_DB = -55; // Anything quieter counts as silence (measured with the music paused: average below -60)
 const MAX_GAIN_DB = 30;
@@ -10,8 +11,8 @@ const RISE_SECONDS = 1; // How quickly it reacts to the music getting louder...
 const FALL_SECONDS = 12; // ...and quieter. Too fast would make quiet passages look as busy as loud ones
 
 // Shared, so switching visualiser doesn't start again from scratch
-let enabled = false;
-let referenceDb = null; // The recent level of the music
+let enabled = true;
+let referenceDb = START_DB; // The recent level of the music
 
 function toggle() {
     enabled = !enabled;
@@ -54,7 +55,7 @@ class Normaliser {
         }
 
         let gainDb = 0;
-        if (enabled && referenceDb !== null) {
+        if (enabled) {
             gainDb = Math.min((TARGET_DB - referenceDb) * STRENGTH, MAX_GAIN_DB);
             // Don't boost hiss between tracks. The reference is kept for when the music comes back
             if (silent) {
@@ -76,10 +77,6 @@ class Normaliser {
     }
 
     updateReference(levelDb, elapsed) {
-        if (referenceDb === null) {
-            referenceDb = levelDb;
-            return;
-        }
         const timeConstant = levelDb > referenceDb ? RISE_SECONDS : FALL_SECONDS;
         referenceDb += (levelDb - referenceDb) * step(elapsed, timeConstant);
     }

@@ -12,7 +12,7 @@ An access key & access secret will be required to use the identification functio
 
 Press 'L' to show or hide an input level meter, for setting the gain of whatever feeds the audio input.
 
-Press 'N' to turn volume normalising on or off (off by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
+Press 'N' to turn volume normalising on or off (on by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
 
 Access credentials and saved profiles are stored in your browser's local storage.
 
