@@ -1,8 +1,8 @@
-const BaseVisualiser = require('./baseVisualiser');
-const utils = require('./utils');
+const BaseVisualiser = require('../baseVisualiser');
+const utils = require('../../utils');
 const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
-const colourPicker = require('./colourPicker')
+const colourPicker = require('../../colourPicker')
 
 const STRONGEST_DYNAMICS = 4; // The power used with Dot dynamics at 100
 
@@ -10,7 +10,7 @@ class CircleVisualiser extends BaseVisualiser {
     static title = 'Circles';
 
     constructor(audioPromise) {
-        super(require('./circleDefaultProfiles.json'), audioPromise);
+        super(require('./defaultProfiles.json'), audioPromise);
         this.directionModifier = 1;
         this.totalDots = 0;
         this.dotSizes = [];

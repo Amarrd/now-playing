@@ -1,5 +1,5 @@
-const BaseVisualiser = require("./baseVisualiser");
-const Effect = require("./flowEffect");
+const BaseVisualiser = require("../baseVisualiser");
+const Effect = require("./effect");
 
 const BIGGEST_SWELL = 12; // How many line widths the loudest bass adds, with Bass thickness at 100
 
@@ -7,7 +7,7 @@ class FlowVisualiser extends BaseVisualiser {
     static title = 'Flow Field';
 
     constructor(audioPromise) {
-        super(require("./flowDefaultProfiles.json"), audioPromise);
+        super(require("./defaultProfiles.json"), audioPromise);
         this.maxV = 0;
         this.effect = new Effect.FlowEffect(this.canvas, this.profile);
         this.effect.render(this.ctx, 1);

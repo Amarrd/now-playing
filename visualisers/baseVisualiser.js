@@ -1,5 +1,5 @@
-const Microphone = require('./microphone');
-const utils = require('./utils');
+const Microphone = require('../microphone');
+const utils = require('../utils');
 
 const SAME_CHANGE_MS = 1000; // Changes to one setting closer together than this are undone as one, e.g. dragging a slider
 const MOST_UNDO_STEPS = 50;

@@ -1,4 +1,4 @@
-const Particle = require('./flowParticle')
+const Particle = require('./particle')
 
 class FlowEffect {
 

@@ -1,7 +1,6 @@
 const audioEncoder = require('audio-encoder');
 const acrCloud = require('./acrCloud')
-const FlowVisualiser = require('./flowVisualiser')
-const CircleVisualiser = require('./circleVisualiser')
+const visualisers = require('./visualisers');
 const utils = require('./utils');
 const synthAudio = require('./synthAudio');
 const levelMeter = require('./levelMeter');
@@ -25,8 +24,10 @@ var audioPromise = urlOptions.get('audio') === 'synth'
 	});
 var currentVisualiser;
 var identifyFunction;
-var visualisers = [FlowVisualiser, CircleVisualiser];
 var visualiserIndex = Number(localStorage.getItem('currentVisualiser')) || 0;
+if (!visualisers[visualiserIndex]) {
+	visualiserIndex = 0; // The one showing last time has been removed
+}
 var panel;
 var transitionTimer;
 

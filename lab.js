@@ -2,13 +2,13 @@
 // It listens through the same Microphone class as the visualisers, so includes the volume normalising.
 
 const { Microphone } = require('./microphone');
-const FlowVisualiser = require('./flowVisualiser');
-const { STRONGEST_DYNAMICS } = require('./circleVisualiser');
+const FlowVisualiser = require('./visualisers/flowField');
+const { STRONGEST_DYNAMICS } = require('./visualisers/circles');
 const synthAudio = require('./synthAudio');
 const utils = require('./utils');
 const { BANDS } = require('./soundSignals');
-const circleProfiles = require('./circleDefaultProfiles.json');
-const flowProfiles = require('./flowDefaultProfiles.json');
+const circleProfiles = require('./visualisers/circles/defaultProfiles.json');
+const flowProfiles = require('./visualisers/flowField/defaultProfiles.json');
 
 const HISTORY_SECONDS = 12;
 const SETTLE_SECONDS = 2; // Left out of the comparison after changing between quiet and heavy

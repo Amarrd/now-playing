@@ -35,13 +35,75 @@ Access credentials and saved profiles are stored in your browser's local storage
 
 ## Adding a control
 
-Each visualiser lists its settings, and the panel builds the controls from the list. Adding one is a line in `settings`, e.g. in `circleVisualiser.js`:
+Each visualiser lists its settings, and the panel builds the controls from the list. Adding one is a line in `settings`, e.g. in `visualisers/circles/index.js`:
 
 ```js
 { key: 'ringCount', label: 'Ring count', type: 'slider', tab: 'Shape', min: 1, max: 30, default: 10 }
 ```
 
 Read it when drawing with `this.profile.ringCount`. `default` is used by any profile that doesn't have the setting yet, and a new `tab` name creates the tab. The types are listed in `controls/index.js`. Settings shared by every visualiser are in `appSettings` in `script.js`.
+
+## Adding a visualiser
+
+Each visualiser has its own folder in `visualisers/`. To add one:
+
+1. Create a folder with the two files below.
+2. Add it to the end of the list in `visualisers/index.js`.
+
+The app does the rest: the canvas, the audio, switching, the controls panel, saving, undo, and matching the panel's colour to the profile.
+
+`visualisers/pulse/defaultProfiles.json` has the starting profiles, at least one. Anything left out uses the setting's `default`:
+
+```json
+[{ "hue": 200 }, { "hue": 20, "size": 80 }]
+```
+
+`visualisers/pulse/index.js` is a circle that grows with the volume:
+
+```js
+const BaseVisualiser = require('../baseVisualiser');
+
+class PulseVisualiser extends BaseVisualiser {
+    static title = 'Pulse';
+
+    constructor(audioPromise) {
+        super(require('./defaultProfiles.json'), audioPromise);
+        // Set up any fields of your own here, before start()
+        this.start();
+    }
+
+    get settings() {
+        return [
+            { key: 'size', label: 'Size', type: 'slider', tab: 'Shape', min: 10, max: 100, default: 50 },
+            { key: 'hue', label: 'Hue', type: 'hue', tab: 'Colour', default: 180 },
+        ];
+    }
+
+    // Colours the panel and the profile buttons. Called without an index for the current profile
+    getProfileHue(index = this.profileIndex) {
+        return this.profiles[index].hue;
+    }
+
+    // Called for every frame
+    draw() {
+        const { width, height } = this.canvas;
+        this.ctx.clearRect(0, 0, width, height);
+        this.ctx.beginPath();
+        this.ctx.arc(width / 2, height / 2, this.microphone.getVolume() * this.profile.size * 20, 0, 2 * Math.PI);
+        this.ctx.fillStyle = `hsl(${this.profile.hue}, 100%, 50%)`;
+        this.ctx.fill();
+    }
+}
+
+module.exports = PulseVisualiser;
+```
+
+Things to know:
+
+- The title is also the name its profiles are saved under, so changing it later loses any saved ones.
+- For the sound, `this.microphone` has `getVolume()`, `getSamples()` (the level of each slice of sound, low to high), `bass.level` (0 to 1) and `signals` (see Sound lab below).
+- Optional methods: `updateControls()` runs when a setting or profile changes, for anything worth working out once and not every frame. `resize()` runs when the window changes size; call `super.resize()` first.
+- `settings` is read before your constructor's own fields are set, so don't use them in it, except inside an action's `run`.
 
 ## Building
 
@@ -55,7 +117,7 @@ To develop without music playing, add `?audio=synth` to the URL (e.g. http://127
 
 ## Sound lab
 
-`lab.html` (http://127.0.0.1:8000/lab.html) shows what the visualisers hear and what they do with it, live, from a test beat, a music file or the audio input. It's for comparing ways of reacting to the music before changing a visualiser. The band signals it shows come from `soundSignals.js`, and any visualiser can read them, e.g. `this.microphone.signals.bands.mid.hit`. They're for adding effects on top: replacing the visualisers' main response with them was tried and taken out, as sharing hits across a whole band lost the ripples that come from each dot following its own slice of sound. It runs the app's own audio code, but has its own copy of the Circles size and colour steps (`updateDot` in `lab.js`), so keep that in step with `circleVisualiser.js`.
+`lab.html` (http://127.0.0.1:8000/lab.html) shows what the visualisers hear and what they do with it, live, from a test beat, a music file or the audio input. It's for comparing ways of reacting to the music before changing a visualiser. The band signals it shows come from `soundSignals.js`, and any visualiser can read them, e.g. `this.microphone.signals.bands.mid.hit`. They're for adding effects on top: replacing the visualisers' main response with them was tried and taken out, as sharing hits across a whole band lost the ripples that come from each dot following its own slice of sound. It runs the app's own audio code, but has its own copy of the Circles size and colour steps (`updateDot` in `lab.js`), so keep that in step with `visualisers/circles/index.js`.
 
 Each deploy is stamped with its commit id. The deployed app checks for a newer one every minute and offers to refresh: A, Enter or a click to do it, B or Escape to dismiss. See `updates.js`.
 
