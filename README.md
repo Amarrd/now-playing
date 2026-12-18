@@ -4,14 +4,19 @@ A visualiser that adds profiles and control functionality to a range of JS canva
 
 Click the visuals or press 'M' to open the controls. From there you can switch visualiser, pick one of its profiles, and edit, save or reset it. If a song has been detected, details can be toggled by pressing 'S'.
 
-| Key | Panel closed | Panel open |
-|---|---|---|
-| M | Open | Close (so does Escape) |
-| Left / Right | Switch visualiser | Adjust the highlighted control (hold to go faster) |
-| Up / Down | | Move the highlight |
-| [ / ] | Switch profile | Switch tab |
-| Enter | | Press the highlighted control |
-| Shift+S | Download the profiles as a file | Same |
+An Xbox controller works too. Press one of its buttons with the page open for the browser to find it.
+
+| Key | Controller | Panel closed | Panel open |
+|---|---|---|---|
+| M | Menu | Open | Close (so does Escape or B) |
+| Left / Right | D-pad or left stick | Switch visualiser | Adjust the highlighted control (hold to go faster) |
+| Up / Down | D-pad or left stick | | Move the highlight |
+| [ / ] | LB / RB | Switch profile | Switch tab |
+| Enter | A | | Press the highlighted control |
+| | LT / RT | | Switch visualiser |
+| S | X | Show or hide song details | Same |
+| | Y | Identify the song | Same |
+| Shift+S | | Download the profiles as a file | Same |
 
 An access key & access secret will be required to use the identification functionality. Accounts with a free trial, plus a limited number of free requests, can be created at [ACR's website](https://www.acrcloud.com/). Keys should be created for an 'Audio & Video Recognition' project.
 

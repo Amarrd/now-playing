@@ -7,6 +7,7 @@ const synthAudio = require('./synthAudio');
 const levelMeter = require('./levelMeter');
 const normaliser = require('./normaliser');
 const Panel = require('./panel');
+const gamepad = require('./gamepad');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
@@ -276,54 +277,81 @@ function saveToFile(toDownload, name, extension) {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// What each key does, depending on whether the panel is open. The controller will call the same functions
-const closedKeys = {
-	ArrowLeft: () => nextVisualiser(-1),
-	ArrowRight: () => nextVisualiser(1),
-	'[': () => nextProfile(-1),
-	']': () => nextProfile(1),
+// Keys and controller buttons both turn into these actions, so they always do the same thing
+const keyActions = {
+	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu',
 };
-const openKeys = {
-	ArrowUp: () => panel.move(-1),
-	ArrowDown: () => panel.move(1),
-	ArrowLeft: steps => panel.adjust(-1, steps),
-	ArrowRight: steps => panel.adjust(1, steps),
-	Enter: () => panel.activate(),
-	Escape: () => panel.toggle(false),
-	'[': () => panel.nextTab(-1),
-	']': () => panel.nextTab(1),
+const buttonActions = {
+	up: 'up', down: 'down', left: 'left', right: 'right',
+	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
+	leftTrigger: 'previousVisualiser', rightTrigger: 'nextVisualiser', x: 'songDetails', y: 'identify',
 };
-const FAST_AFTER_REPEATS = 15; // Holding a key down speeds up after this many repeats
+
+const always = {
+	menu: () => panel.toggle(),
+	songDetails: () => fade('#current-song'),
+	identify: () => updateSong(),
+};
+const whenClosed = {
+	...always,
+	left: () => nextVisualiser(-1),
+	right: () => nextVisualiser(1),
+	previous: () => nextProfile(-1),
+	next: () => nextProfile(1),
+};
+const whenOpen = {
+	...always,
+	up: () => panel.move(-1),
+	down: () => panel.move(1),
+	left: steps => panel.adjust(-1, steps),
+	right: steps => panel.adjust(1, steps),
+	select: () => panel.activate(),
+	back: () => panel.toggle(false),
+	previous: () => panel.nextTab(-1),
+	next: () => panel.nextTab(1),
+	previousVisualiser: () => nextVisualiser(-1),
+	nextVisualiser: () => nextVisualiser(1),
+};
+const whenDialogOpen = {
+	back: () => document.querySelector('#closeColour, #cancelCredentials').click(),
+};
+
+const REPEATABLE = ['up', 'down', 'left', 'right'];
+const FAST_AFTER_REPEATS = 15; // Holding a button down speeds up after this many repeats
 const FAST_STEPS = 5;
 let repeats = 0;
 
-// True when typing or using a dialog, which have their own use for the keys
-function keysInUse(event) {
-	return event.target.matches('input') || document.querySelector('#blockingDiv') !== null;
+function dialogOpen() {
+	return document.querySelector('#blockingDiv') !== null;
+}
+
+// Returns whether the action does anything at the moment
+function perform(name, isRepeat) {
+	const action = (dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : whenClosed)[name];
+	if (!action) {
+		return false;
+	}
+	repeats = isRepeat ? repeats + 1 : 0;
+	// Only moving and adjusting in the panel repeat: holding a button shouldn't race through visualisers or save repeatedly
+	if (!isRepeat || (panel.isOpen && REPEATABLE.includes(name) && panel.focusedKey !== 'visualiser')) {
+		action(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
+	}
+	return true;
 }
 
 function keyPressed(event) {
-	if (keysInUse(event) || event.ctrlKey || event.metaKey || event.altKey) {
+	const typing = event.target.matches('input') && event.key !== 'Escape';
+	if (typing || event.ctrlKey || event.metaKey || event.altKey) {
 		return;
 	}
-	repeats = event.repeat ? repeats + 1 : 0;
-	if (event.key.toLowerCase() === 'm' && !event.repeat) {
-		panel.toggle();
-		return;
-	}
-	const action = (panel.isOpen ? openKeys : closedKeys)[event.key];
-	if (!action) {
-		return;
-	}
-	event.preventDefault();
-	// Only moving and adjusting in the panel repeat: holding a key shouldn't race through visualisers or save repeatedly
-	if (!event.repeat || (panel.isOpen && event.key.startsWith('Arrow') && panel.focusedKey !== 'visualiser')) {
-		action(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
+	if (perform(keyActions[event.key], event.repeat)) {
+		event.preventDefault();
 	}
 }
 
 function keyReleased(event) {
-	if (keysInUse(event)) {
+	if (event.target.matches('input') || dialogOpen()) {
 		return;
 	}
 	if (event.key === 's') {
@@ -366,6 +394,9 @@ window.addEventListener('load', () => {
 	document.querySelector('#myCanvas').addEventListener('click', () => panel.toggle());
 	document.addEventListener('keydown', keyPressed);
 	document.addEventListener('keyup', keyReleased);
+	gamepad.start((button, isRepeat) => perform(buttonActions[button], isRepeat));
+	// Browsers only reveal a controller once one of its buttons is pressed
+	window.addEventListener('gamepadconnected', () => utils.showToast('Controller connected: press Menu for controls'));
 	startVisualiser();
 	utils.showToast('Click or press M for controls');
 });
