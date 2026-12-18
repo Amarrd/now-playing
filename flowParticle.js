@@ -29,7 +29,7 @@ class FlowParticle {
 
     }
 
-    updateParticle(volume, options, colourVolume) {
+    updateParticle(volume, options) {
         this.options = options
         this.timer--;
         if (this.timer >= 1) {
@@ -71,7 +71,7 @@ class FlowParticle {
             this.history.shift();
 
         } else {
-            this.reset(colourVolume, options);
+            this.reset(volume, options);
         }
 
     }

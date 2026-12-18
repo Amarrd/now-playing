@@ -1,6 +1,7 @@
 const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
-const { comparison } = require('./soundSignals');
+
+const BIGGEST_KINK = 2; // Added to the bend by a full bass hit, with Bass kink at 100
 
 class FlowVisualiser extends BaseVisualiser {
     static title = 'Flow Field';
@@ -22,27 +23,11 @@ class FlowVisualiser extends BaseVisualiser {
         this.ctx.lineCap = "round";
         this.ctx.lineJoin = "round";
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        if (comparison.useNew) {
-            const response = FlowVisualiser.respond(this.microphone.signals.bands);
-            // The old volume went from 0 to about this, and the effect is tuned to expect it
-            const scale = this.profile.volume / 12;
-            this.effect.updateEffect(response.bend * scale, this.profile);
-            this.effect.render(this.ctx, response.speed * scale, response.colour * scale);
-        } else {
-            let normVolume = this.getNormalisedVolume(this.microphone);
-            this.effect.updateEffect(normVolume, this.profile);
-            this.effect.render(this.ctx, normVolume);
-        }
-    }
-
-    // Lows bend the field, mids move the particles and highs colour the new ones, each from 0 to 1.
-    // A steady part gives the field some shape in quiet music and more in full music, with hits on top
-    static respond({ low, mid, high }) {
-        return {
-            bend: 0.1 + 0.2 * low.intensity + 0.7 * low.hit,
-            speed: 0.05 + 0.2 * mid.intensity + 0.75 * mid.hit,
-            colour: 0.5 * high.intensity + 0.5 * high.hit,
-        };
+        let normVolume = this.getNormalisedVolume(this.microphone);
+        // On top of the normal bend, and separate from Curve so that gently curved profiles can use it too
+        const kink = this.microphone.signals.bands.low.hit * this.profile.bassKink / 100 * BIGGEST_KINK;
+        this.effect.updateEffect(normVolume, this.profile, kink);
+        this.effect.render(this.ctx, normVolume);
     }
 
     getNormalisedVolume(microphone) {
@@ -77,6 +62,7 @@ class FlowVisualiser extends BaseVisualiser {
             },
             { key: 'xAdjustment', label: 'Horizontal scroll', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 0 },
             { key: 'yAdjustment', label: 'Vertical scroll', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 0 },
+            { key: 'bassKink', label: 'Bass kink', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'volume', label: 'Sensitivity', type: 'slider', tab: 'Motion', min: 1, max: 200, default: 80 },
             { key: 'hue', label: 'Hue', type: 'hue', tab: 'Colour', default: 180 },
             { key: 'hueShift', label: 'Hue shift', type: 'slider', tab: 'Colour', min: -360, max: 360, step: 5, default: 40 },

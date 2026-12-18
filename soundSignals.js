@@ -1,11 +1,9 @@
-// Splits the sound into two signals per band, so visuals have room to react however dense the music is:
+// Splits the sound into low, mid and high bands, with two signals for each. For adding effects on top of
+// a visualiser's main response to the music, such as Flow Field's bass kink. As a replacement for the main
+// response they didn't work well: see the README.
 //   intensity: how full the band is, changing over several seconds
 //   hit: how much louder it has just got, compared with what's usual at the moment, fading quickly
 // Both are 0 to 1.
-
-// TEMPORARY: switches the visualisers between their old response and the one using these signals, to compare them.
-// Once one is chosen, remove this and the code for the other
-const comparison = { useNew: false };
 
 const BANDS = {
     low: [30, 150], // Hz: kick and bass
@@ -76,14 +74,6 @@ class SoundSignals {
             [name, new BandSignal(Math.max(Math.round(from / binHz), 1), Math.min(Math.round(to / binHz), binCount - 1))]));
     }
 
-    // The band a slice belongs to. The ends stretch to cover the slices below low and above high
-    bandAt(bin) {
-        if (bin <= this.bands.low.lastBin) {
-            return this.bands.low;
-        }
-        return bin <= this.bands.mid.lastBin ? this.bands.mid : this.bands.high;
-    }
-
     // Call once per frame, then read bands.low, bands.mid and bands.high, each with an intensity and a hit
     update(elapsed) {
         [this.levels, this.previous] = [this.previous, this.levels];
@@ -92,4 +82,4 @@ class SoundSignals {
     }
 }
 
-module.exports = { SoundSignals, BANDS, comparison };
+module.exports = { SoundSignals, BANDS };

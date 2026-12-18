@@ -39,6 +39,7 @@ class Normaliser {
         source.connect(this.output);
 
         this.power = null;
+        this.silent = true; // Until something's been heard
         this.lastUpdate = performance.now();
     }
 
@@ -49,8 +50,8 @@ class Normaliser {
         this.lastUpdate = now;
 
         const levelDb = this.measure(elapsed);
-        const silent = levelDb < GATE_DB;
-        if (!silent) {
+        this.silent = levelDb < GATE_DB;
+        if (!this.silent) {
             this.updateReference(levelDb, elapsed);
         }
 
@@ -58,7 +59,7 @@ class Normaliser {
         if (enabled) {
             gainDb = Math.min((TARGET_DB - referenceDb) * STRENGTH, MAX_GAIN_DB);
             // Don't boost hiss between tracks. The reference is kept for when the music comes back
-            if (silent) {
+            if (this.silent) {
                 gainDb = Math.min(gainDb, 0);
             }
         }

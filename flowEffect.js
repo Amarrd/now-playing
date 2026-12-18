@@ -24,7 +24,7 @@ class FlowEffect {
         this.updateEffect(0, this.options);
     }
 
-    updateEffect(volume, options) {
+    updateEffect(volume, options, kink = 0) {
         this.options = options;
         this.rows = Math.floor(this.height / this.cellSize);
         this.cols = Math.floor(this.width / this.cellSize);
@@ -33,18 +33,17 @@ class FlowEffect {
             for (let x = 0; x < this.cols; x++) {
                 let adjustedZoom = this.options.zoom / 100
                 let angle = (Math.cos((x + this.counter * -this.options.xAdjustment) * adjustedZoom)
-                    + Math.sin((y + this.counter * this.options.yAdjustment) * adjustedZoom)) * (volume * this.options.curve / 100);
+                    + Math.sin((y + this.counter * this.options.yAdjustment) * adjustedZoom)) * (volume * this.options.curve / 100 + kink);
                 this.flowField.push(angle);
             }
         }
         this.counter += 0.01;
     }
 
-    // colourVolume sets the hue of new particles, if it should be different from what moves them
-    render(context, volume, colourVolume = volume) {
+    render(context, volume) {
         this.particles.forEach(particle => {
             particle.draw(context);
-            particle.updateParticle(volume, this.options, colourVolume);
+            particle.updateParticle(volume, this.options);
         })
     }
 

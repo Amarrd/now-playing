@@ -1,11 +1,10 @@
-// The sound lab (lab.html): shows what the visualisers' sound analysis is doing, next to the proposed version.
+// The sound lab (lab.html): shows what the visualisers' sound analysis is doing, next to the band signals.
 // It listens through the same Microphone class as the visualisers, so includes the volume normalising.
 
 const { Microphone } = require('./microphone');
 const FlowVisualiser = require('./flowVisualiser');
 const synthAudio = require('./synthAudio');
 const utils = require('./utils');
-const CircleVisualiser = require('./circleVisualiser');
 const { BANDS } = require('./soundSignals');
 const circleProfiles = require('./circleDefaultProfiles.json');
 const flowProfiles = require('./flowDefaultProfiles.json');
@@ -75,19 +74,11 @@ function measure(now) {
 	// The visualiser's own method, with just the two fields it needs
 	const flow = FlowVisualiser.prototype.getNormalisedVolume.call(flowState, microphone);
 
-	const newFlow = FlowVisualiser.respond(microphone.signals.bands);
-	const entry = { time: now, passage, newBend: newFlow.bend, newSpeed: newFlow.speed, flow: Math.min(flow / (flowState.profile.volume / 12), 1) };
+	const entry = { time: now, passage, flow: Math.min(flow / (flowState.profile.volume / 12), 1) };
 	Object.keys(BANDS).forEach(name => {
 		const sample = samples[Math.round(DOT_HZ[name] / binHz())];
 		const { intensity, hit } = microphone.signals.bands[name];
-		const old = updateDot(dots[name], sample);
-		const target = CircleVisualiser.respond(old.sound, { intensity, hit });
-		const before = history.at(-1)?.[name] || { newSize: 0, newColour: 0 };
-		entry[name] = {
-			...old, intensity, hit,
-			newSize: CircleVisualiser.fall(before.newSize, target.size, 0.3, microphone.elapsed),
-			newColour: CircleVisualiser.fall(before.newColour, target.colour, 0.5, microphone.elapsed),
-		};
+		entry[name] = { ...updateDot(dots[name], sample), intensity, hit };
 	});
 	return entry;
 }
@@ -95,13 +86,10 @@ function measure(now) {
 // ---- Quiet against heavy ----
 
 const COMPARED = [
-	{ key: 'size', label: 'Circles: size, old', value: (entry, name) => entry[name].size },
-	{ key: 'newSize', label: 'Circles: size, new', value: (entry, name) => entry[name].newSize },
-	{ key: 'colour', label: 'Circles: colour, old', value: (entry, name) => entry[name].colour },
-	{ key: 'newColour', label: 'Circles: colour, new', value: (entry, name) => entry[name].newColour },
-	{ key: 'flow', label: 'Flow Field: volume, old', value: entry => entry.flow },
-	{ key: 'newBend', label: 'Flow Field: bend, new', value: entry => entry.newBend },
-	{ key: 'newSpeed', label: 'Flow Field: speed, new', value: entry => entry.newSpeed },
+	{ key: 'size', label: 'Circles: size', value: (entry, name) => entry[name].size },
+	{ key: 'colour', label: 'Circles: colour', value: (entry, name) => entry[name].colour },
+	{ key: 'flow', label: 'Flow Field: volume', value: entry => entry.flow },
+	{ key: 'hit', label: 'Band signals: hits', value: (entry, name) => entry[name].hit },
 ];
 
 function newTotals() {

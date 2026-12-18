@@ -2,6 +2,7 @@ const options = require('./acrConfig.json');
 const utils = require('./utils');
 
 const clearLocal = false;
+const LIMIT_REACHED = 3003; // Status code when the account has used up its lookups
 
 function credentialsRequired() {
 	if (clearLocal) {
@@ -144,4 +145,4 @@ async function sign(signString, accessSecret) {
 	return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
-module.exports = { identify, credentialsRequired, createCredentialsDialogue }
+module.exports = { LIMIT_REACHED, identify, credentialsRequired, createCredentialsDialogue }

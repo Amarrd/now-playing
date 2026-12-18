@@ -8,7 +8,6 @@ const levelMeter = require('./levelMeter');
 const normaliser = require('./normaliser');
 const Panel = require('./panel');
 const gamepad = require('./gamepad');
-const { comparison } = require('./soundSignals');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
@@ -72,7 +71,7 @@ function profilePicker(visualiser) {
 }
 
 // Settings that stay the same whichever visualiser is showing
-const appValues = { autoIdentify: false, transition: 0 }; // transition is in minutes
+const appValues = { autoIdentify: true, transition: 1 }; // transition is in minutes
 const appSettings = {
 	settings: [
 		{ key: 'credentials', label: 'Enter ACR credentials', type: 'action', tab: 'Song', visible: () => acrCloud.credentialsRequired(), run: enterCredentials },
@@ -87,8 +86,10 @@ const appSettings = {
 	get: key => appValues[key],
 	set: (key, value) => {
 		appValues[key] = value;
-		if (key === 'autoIdentify' && value) {
-			updateSong();
+		if (key === 'autoIdentify') {
+			misses = 0;
+			clearTimeout(identifyFunction); // Or turning it off would still leave one more lookup to come
+			startAutoIdentify();
 		}
 		if (key === 'transition') {
 			restartTransition();
@@ -108,14 +109,32 @@ function toggleFullscreen() {
 	});
 }
 
-// TEMPORARY, with the comparison itself (see soundSignals.js)
-function switchResponse() {
-	comparison.useNew = !comparison.useNew;
-	utils.showToast(comparison.useNew ? 'New response' : 'Old response');
+function enterCredentials() {
+	acrCloud.createCredentialsDialogue(() => {
+		panel.refresh();
+		startAutoIdentify();
+	});
 }
 
-function enterCredentials() {
-	acrCloud.createCredentialsDialogue(() => panel.refresh());
+// The first lookup. Each one then sets up the next (see processResponse).
+// Not for the generated beat, which would use up lookups on something that's never going to be found
+function startAutoIdentify() {
+	if (appValues.autoIdentify && !acrCloud.credentialsRequired() && urlOptions.get('audio') !== 'synth') {
+		identifyWhenPlaying();
+	}
+}
+
+const SILENCE_CHECK_MS = 5000;
+
+// Waits for some music before looking it up, so that silence doesn't use up the ACRCloud allowance
+function identifyWhenPlaying() {
+	const { initialised, normaliser } = currentVisualiser.microphone;
+	if (initialised && !normaliser.silent) {
+		updateSong();
+	} else {
+		misses = 0; // Whatever comes next is probably different music
+		identifyFunction = setTimeout(identifyWhenPlaying, SILENCE_CHECK_MS);
+	}
 }
 
 function selectVisualiser(index) {
@@ -149,7 +168,14 @@ function nextProfile(direction) {
 function restartTransition() {
 	clearTimeout(transitionTimer);
 	if (appValues.transition > 0) {
-		transitionTimer = setTimeout(() => nextProfile(1), appValues.transition * 60 * 1000);
+		transitionTimer = setTimeout(() => {
+			// Don't change profile while its settings are being edited
+			if (panel.isOpen) {
+				restartTransition();
+			} else {
+				nextProfile(1);
+			}
+		}, appValues.transition * 60 * 1000);
 	}
 }
 
@@ -239,6 +265,7 @@ function processResponse(response) {
 	var albumYear = document.querySelector('#albumYear');
 	var delay;
 	if (jsonObject.status.code === 0) {
+		misses = 0;
 		let details = getDetails(jsonObject);
 		var releaseDate = jsonObject.metadata.music[0].release_date.split('-')[0];
 		currentSong.textContent = details[0] + ' - ' + details[1];
@@ -252,22 +279,37 @@ function processResponse(response) {
 		if (appValues.autoIdentify) {
 			delay = delay + 15000;
 			console.log('Setting detection delay to ' + delay + 'ms');
-			identifyFunction = setTimeout(() => updateSong(), delay);
+			identifyFunction = setTimeout(identifyWhenPlaying, delay);
 		}
+	} else if (jsonObject.status.code === acrCloud.LIMIT_REACHED) {
+		lookupLimitReached();
 	} else {
 		songNotIdentified('Not found');
 	}
 }
 
+const FIRST_RETRY_MS = 60 * 1000;
+const LONGEST_RETRY_MS = 10 * 60 * 1000;
+let misses = 0; // In a row
+
+// Waits twice as long after each miss, so that music ACRCloud doesn't know can't use up the allowance
 function songNotIdentified(reason) {
 	fadeOut('#current-song')
 	if (appValues.autoIdentify) {
-		const delay = 60000
+		const delay = Math.min(FIRST_RETRY_MS * 2 ** misses, LONGEST_RETRY_MS);
+		misses++;
 		console.log(reason + ', setting detection delay to ' + delay + 'ms');
-		identifyFunction = setTimeout(() => updateSong(), delay);
+		identifyFunction = setTimeout(identifyWhenPlaying, delay);
 	}
 }
 
+function lookupLimitReached() {
+	fadeOut('#current-song')
+	appValues.autoIdentify = false;
+	clearTimeout(identifyFunction);
+	panel.refresh();
+	utils.showToast('Song lookup limit reached: auto identify is off');
+}
 
 function getDetails(jsonObject) {
 	if (jsonObject.metadata.music[0].external_metadata.spotify) {
@@ -303,7 +345,6 @@ function saveToFile(toDownload, name, extension) {
 const keyActions = {
 	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', f: 'fullscreen', F: 'fullscreen',
-	c: 'switchResponse', C: 'switchResponse',
 };
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
@@ -316,11 +357,9 @@ const always = {
 	songDetails: () => fade('#current-song'),
 	identify: () => updateSong(),
 	fullscreen: toggleFullscreen,
-	switchResponse,
 };
 const whenClosed = {
 	...always,
-	nextVisualiser: switchResponse, // RT, which has no other use while the panel is closed
 	left: () => nextVisualiser(-1),
 	right: () => nextVisualiser(1),
 	previous: () => nextProfile(-1),
@@ -450,5 +489,6 @@ window.addEventListener('load', () => {
 	window.addEventListener('gamepaddisconnected', () => showCursor(true));
 	showCursor(true); // Starts the idle timer
 	startVisualiser();
+	startAutoIdentify();
 	utils.showToast('Click or press M for controls');
 });
