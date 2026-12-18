@@ -6,7 +6,7 @@
 const BUTTONS = {
     a: 0, b: 1, x: 2, y: 3,
     leftBumper: 4, rightBumper: 5, leftTrigger: 6, rightTrigger: 7,
-    menu: 9,
+    view: 8, menu: 9,
     up: 12, down: 13, left: 14, right: 15,
 };
 const PRESS_LEVEL = 0.5; // How far a trigger or stick has to move to count as pressed...

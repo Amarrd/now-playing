@@ -79,6 +79,7 @@ const appSettings = {
 			key: 'transition', label: 'Change profile', type: 'notches', tab: 'General', stops: [0, 0.5, 1, 2, 5],
 			format: minutes => minutes === 0 ? 'Off' : `${minutes} min`,
 		},
+		{ key: 'fullscreen', label: 'Fullscreen on / off', type: 'action', tab: 'General', run: toggleFullscreen },
 	],
 	get: key => appValues[key],
 	set: (key, value) => {
@@ -91,6 +92,18 @@ const appSettings = {
 		}
 	},
 };
+
+function toggleFullscreen() {
+	if (document.fullscreenElement) {
+		document.exitFullscreen();
+		return;
+	}
+	document.documentElement.requestFullscreen().catch(error => {
+		// Browsers only allow this just after user input, and may not count a controller button
+		console.warn('Could not go fullscreen:', error);
+		utils.showToast('The browser needs a click or key press to go fullscreen');
+	});
+}
 
 function enterCredentials() {
 	acrCloud.createCredentialsDialogue(() => panel.refresh());
@@ -280,18 +293,19 @@ function saveToFile(toDownload, name, extension) {
 // Keys and controller buttons both turn into these actions, so they always do the same thing
 const keyActions = {
 	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu',
+	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', f: 'fullscreen', F: 'fullscreen',
 };
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
 	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
-	leftTrigger: 'previousVisualiser', rightTrigger: 'nextVisualiser', x: 'songDetails', y: 'identify',
+	leftTrigger: 'previousVisualiser', rightTrigger: 'nextVisualiser', x: 'songDetails', y: 'identify', view: 'fullscreen',
 };
 
 const always = {
 	menu: () => panel.toggle(),
 	songDetails: () => fade('#current-song'),
 	identify: () => updateSong(),
+	fullscreen: toggleFullscreen,
 };
 const whenClosed = {
 	...always,
@@ -338,6 +352,18 @@ function perform(name, isRepeat) {
 		action(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
 	}
 	return true;
+}
+
+const CURSOR_IDLE_MS = 3000;
+let cursorTimer;
+
+// Hidden while using the controller or when the mouse is left alone, until it moves
+function showCursor(visible) {
+	document.documentElement.classList.toggle('cursor-hidden', !visible);
+	clearTimeout(cursorTimer);
+	if (visible) {
+		cursorTimer = setTimeout(() => showCursor(false), CURSOR_IDLE_MS);
+	}
 }
 
 function keyPressed(event) {
@@ -394,9 +420,23 @@ window.addEventListener('load', () => {
 	document.querySelector('#myCanvas').addEventListener('click', () => panel.toggle());
 	document.addEventListener('keydown', keyPressed);
 	document.addEventListener('keyup', keyReleased);
-	gamepad.start((button, isRepeat) => perform(buttonActions[button], isRepeat));
+	gamepad.start((button, isRepeat) => {
+		showCursor(false);
+		perform(buttonActions[button], isRepeat);
+	});
+	document.addEventListener('mousemove', event => {
+		// Browsers also send this when the page changes under a still mouse
+		if (event.movementX !== 0 || event.movementY !== 0) {
+			showCursor(true);
+		}
+	});
 	// Browsers only reveal a controller once one of its buttons is pressed
-	window.addEventListener('gamepadconnected', () => utils.showToast('Controller connected: press Menu for controls'));
+	window.addEventListener('gamepadconnected', () => {
+		showCursor(false);
+		utils.showToast('Controller connected: press Menu for controls');
+	});
+	window.addEventListener('gamepaddisconnected', () => showCursor(true));
+	showCursor(true); // Starts the idle timer
 	startVisualiser();
 	utils.showToast('Click or press M for controls');
 });

@@ -4,7 +4,7 @@
     --text: hsl(var(--hue), 100%, 80%);
     --text-muted: hsla(var(--hue), 100%, 80%, 0.65);
     --accent: hsl(var(--hue), 90%, 55%);
-    --panel-bg: rgba(10, 10, 20, 0.6);
+    --panel-bg: rgba(10, 10, 20, 0.4);
     --panel-border: hsla(var(--hue), 100%, 80%, 0.25);
     --focus-bg: hsla(var(--hue), 100%, 70%, 0.18);
     --focus-ring: hsla(var(--hue), 100%, 80%, 0.6);
@@ -13,6 +13,11 @@
 * {
     margin: 0;
     box-sizing: border-box;
+}
+
+/* !important because buttons and sliders set their own cursor */
+.cursor-hidden, .cursor-hidden * {
+    cursor: none !important;
 }
 
 canvas {
