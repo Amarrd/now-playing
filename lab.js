@@ -3,6 +3,7 @@
 
 const { Microphone } = require('./microphone');
 const FlowVisualiser = require('./flowVisualiser');
+const { STRONGEST_DYNAMICS } = require('./circleVisualiser');
 const synthAudio = require('./synthAudio');
 const utils = require('./utils');
 const { BANDS } = require('./soundSignals');
@@ -50,7 +51,8 @@ function circlesLimit() {
 // The same steps as CircleVisualiser.draw() for a single dot, without the boost from the overall volume
 function updateDot(dot, sample) {
 	const limit = circlesLimit();
-	let size = Math.round(utils.map(sample, 0, limit, profile.dotMin, profile.dotGrowth, true));
+	const power = utils.map(profile.dotDynamics || 0, 0, 100, 1, STRONGEST_DYNAMICS);
+	let size = Math.round(profile.dotMin + utils.map(sample, 0, limit, 0, 1, true) ** power * (profile.dotGrowth - profile.dotMin));
 	let gradientIndex = Math.round(utils.map(sample, 0, limit, 0, GRADIENT_STEPS - 1, true));
 	if (size < dot.size) {
 		size = Math.max(dot.size * 0.98, profile.dotMin);

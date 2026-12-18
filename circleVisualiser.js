@@ -4,6 +4,8 @@ const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const colourPicker = require('./colourPicker')
 
+const STRONGEST_DYNAMICS = 4; // The power used with Dot dynamics at 100
+
 class CircleVisualiser extends BaseVisualiser {
     static title = 'Circles';
 
@@ -40,6 +42,8 @@ class CircleVisualiser extends BaseVisualiser {
         let samples = this.microphone.getSamplesFor(this.totalDots);
         let volume = utils.map(this.microphone.getVolume(), 0, 0.5, 1, 2);
         let sensitivity = utils.map(this.profile.sensitivity, 0, 10, 1, 0.1, true);
+        // With more dynamics, dots stay smaller until their sound is properly loud. A power of 1 is a straight line
+        let dynamicsPower = utils.map(this.profile.dotDynamics, 0, 100, 1, STRONGEST_DYNAMICS);
         let currDot = 0;
 
         for (let ringNumber = 1; ringNumber <= this.profile.ringCount; ringNumber++) {
@@ -55,7 +59,9 @@ class CircleVisualiser extends BaseVisualiser {
                 let currentDotSize = this.dotSizes[currDot] || 0;
                 let currentGradientIndex = this.gradientIndexes[currDot] || 0;
                 let dotCountAdjustment = utils.map(ringNumber, 1, this.profile.ringCount, 1, this.profile.ringCount/4, true);
-                let dotSize = Math.round(utils.map(samples[currDot], 0, sensitivity, this.profile.dotMin, this.profile.dotGrowth * dotCountAdjustment, true) * volume)
+                let biggest = this.profile.dotGrowth * dotCountAdjustment;
+                let loudness = utils.map(samples[currDot], 0, sensitivity, 0, 1, true);
+                let dotSize = Math.round((this.profile.dotMin + loudness ** dynamicsPower * (biggest - this.profile.dotMin)) * volume)
                 let gradientIndex = Math.round(utils.map(samples[currDot], 0, sensitivity, 0, this.gradientArray.length - 1, true))
 
                 if (dotSize < currentDotSize) {
@@ -71,9 +77,11 @@ class CircleVisualiser extends BaseVisualiser {
 
                 this.ctx.fillStyle = this.gradientArray[gradientIndex];
                 this.ctx.fill();
-                this.ctx.lineWidth = 2;
-                this.ctx.strokeStyle = `hsl(0, 100%, 0%)`;
-                this.ctx.stroke();
+                if (this.profile.outlines) {
+                    this.ctx.lineWidth = 2;
+                    this.ctx.strokeStyle = `hsl(0, 100%, 0%)`;
+                    this.ctx.stroke();
+                }
 
                 this.dotSizes[currDot] = dotSize;
                 this.gradientIndexes[currDot] = gradientIndex;
@@ -88,10 +96,12 @@ class CircleVisualiser extends BaseVisualiser {
             { key: 'ringDistance', label: 'Ring distance', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 50 },
             { key: 'dotModifier', label: 'Dot multiplier', type: 'slider', tab: 'Shape', min: 1, max: 30, default: 2 },
             { key: 'dotMin', label: 'Dot minimum', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 5 },
-            { key: 'dotGrowth', label: 'Dot growth', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 40 },
+            { key: 'dotGrowth', label: 'Dot maximum', type: 'slider', tab: 'Shape', min: 0, max: 100, default: 40 },
+            { key: 'dotDynamics', label: 'Dot dynamics', type: 'slider', tab: 'Shape', min: 0, max: 100, step: 5, default: 0 },
             { key: 'rotationSpeed', label: 'Rotation speed', type: 'slider', tab: 'Motion', min: -20, max: 20, default: 1 },
             { key: 'alternateRings', label: 'Alternate rings', type: 'toggle', tab: 'Motion', default: true },
             { key: 'sensitivity', label: 'Sensitivity', type: 'slider', tab: 'Motion', min: 0, max: 10, step: 0.5, default: 6 },
+            { key: 'outlines', label: 'Outlines', type: 'toggle', tab: 'Colour', default: true },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
         ];
     }
@@ -122,3 +132,4 @@ class CircleVisualiser extends BaseVisualiser {
 }
 
 module.exports = CircleVisualiser;
+module.exports.STRONGEST_DYNAMICS = STRONGEST_DYNAMICS;
