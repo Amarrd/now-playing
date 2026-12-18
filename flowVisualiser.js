@@ -1,7 +1,7 @@
 const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
 
-const BIGGEST_SWELL = 4; // How many line widths the loudest bass adds, with Bass thickness at 100
+const BIGGEST_SWELL = 12; // How many line widths the loudest bass adds, with Bass thickness at 100
 const BIGGEST_KINK = 2; // Added to the bend by a full bass hit, with Bass kink at 100
 
 class FlowVisualiser extends BaseVisualiser {
@@ -28,7 +28,7 @@ class FlowVisualiser extends BaseVisualiser {
         // On top of the normal bend, and separate from Curve so that gently curved profiles can use it too
         const kink = this.microphone.signals.bands.low.hit * this.profile.bassKink / 100 * BIGGEST_KINK;
         this.effect.updateEffect(normVolume, this.profile, kink);
-        this.effect.render(this.ctx, normVolume, 1 + this.microphone.bass.level * this.profile.bassThickness / 100 * BIGGEST_SWELL);
+        this.effect.render(this.ctx, normVolume, this.microphone.bass.level, this.profile.bassThickness / 100 * BIGGEST_SWELL);
     }
 
     getNormalisedVolume(microphone) {

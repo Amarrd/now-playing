@@ -40,11 +40,11 @@ class FlowEffect {
         this.counter += 0.01;
     }
 
-    // thickness multiplies every line's width
-    render(context, volume, thickness = 1) {
+    // bass: how loud it is now, 0 to 1. swell: how many line widths the loudest bass adds
+    render(context, volume, bass = 0, swell = 0) {
         this.particles.forEach(particle => {
-            particle.draw(context, thickness);
-            particle.updateParticle(volume, this.options);
+            particle.draw(context, swell);
+            particle.updateParticle(volume, this.options, bass);
         })
     }
 
