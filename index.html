@@ -20,8 +20,8 @@
 	</script>
 </head>
 
-<body onload="myBundle.startVisualiser()">
-	<canvas id='myCanvas' onclick="myBundle.canvasClicked()"></canvas>
+<body>
+	<canvas id='myCanvas'></canvas>
 	<div class="currentSong" id="current-song">
 		<p class="albumYear" id="albumYear"></p>
 	</div>
@@ -33,14 +33,13 @@
 		</div>
 		<div class="controls-child global" id="global-controls">
 			<label class="profileTransition" for="profileTransition" id="profileTransitionLabel">Transition (s)
-				<input type="number" id="profileTransition" name="profileTransition" min="0" max="360" value=0
-					onchange="myBundle.toggleTransition()">
+				<input type="number" id="profileTransition" name="profileTransition" min="0" max="360" value=0>
 			</label>
 			<label class="autoToggle" for="autoToggle" id="autoToggleLabel">
-				<input type="checkbox" id="autoToggle" name="autoToggle" onclick="myBundle.toggleAuto()"> Auto Identify
+				<input type="checkbox" id="autoToggle" name="autoToggle"> Auto Identify
 				<span class="checkmark"></span>
 			</label>
-			<button id="updateButton" class="controlButtons" onclick="myBundle.updateSong()">Identify Song</button>
+			<button id="updateButton" class="controlButtons">Identify Song</button>
 		</div>
 	</div>
 	<div id="snackbar"></div>

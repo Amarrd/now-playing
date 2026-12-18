@@ -46,11 +46,11 @@ function createCredentialsDialogue() {
 	submit.innerHTML = 'Submit';
 	submit.id = 'submitCredentials';
 	submit.style.color = colour;
-	submit.setAttribute('onclick', 'myBundle.submitCredentials()');
+	submit.addEventListener('click', () => submitCredentials());
 	cancel.innerHTML = 'Cancel';
 	cancel.id = 'cancelCredentials';
 	cancel.style.color = colour;
-	cancel.setAttribute('onclick', 'myBundle.cancelCredentials()');
+	cancel.addEventListener('click', () => cancelCredentials());
 
 	buttons.appendChild(submit);
 	buttons.appendChild(cancel);
@@ -78,14 +78,13 @@ function submitCredentials() {
 	identify(audio, function (body, err) {
 		let colour = document.querySelector('#current-song').style.color;
 		if (err) {
-			console.log("Error:")
-			console.log(err);
+			console.error('Error checking credentials:', err);
 			localStorage.removeItem('accessKey', accessKey);
 			localStorage.removeItem('accessSecret', accessSecret);
 			addSnackbar('Error checking credentials', colour);
 			return;
 		}
-		console.log(body);
+		console.log('Credentials check response:', body);
 		// 3001: invalid access key, 3014: invalid signature (wrong secret)
 		if ([3001, 3014].includes(JSON.parse(body).status.code)) {
 			localStorage.removeItem('accessKey', accessKey);
@@ -160,4 +159,4 @@ async function sign(signString, accessSecret) {
 	return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
-module.exports = { identify, credentialsRequired, cancelCredentials, createCredentialsDialogue, submitCredentials }
+module.exports = { identify, credentialsRequired, createCredentialsDialogue }

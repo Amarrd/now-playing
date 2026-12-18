@@ -28,14 +28,14 @@ createColourGradientPicker = function (visualiser) {
     clear.style.color = colour;
     clear.style.float = 'left';
     clear.style.marginLeft = '20px';
-    clear.setAttribute('onclick', 'myBundle.clearGradientColour()');
+    clear.addEventListener('click', () => clearGradientColour());
 
     close.innerHTML = 'Close';
     close.id = 'closeColour';
     close.style.color = colour;
     close.style.float = 'right';
     close.style.marginRight = '20px';
-    close.setAttribute('onclick', 'myBundle.closeColourGradientPicker()');
+    close.addEventListener('click', () => closeColourGradientPicker(visualiser));
 
     document.body.appendChild(prompt);
     prompt.appendChild(title);
@@ -75,7 +75,7 @@ createColourGradientPicker = function (visualiser) {
             return;
         }
         colourButton.style.backgroundColor = colour.hexString;
-        colourButton.onclick(colourButton);
+        gradientColourClicked(visualiser, colourButton);
     });
 
     let gradientButtons = document.createElement('div');
@@ -91,7 +91,7 @@ createColourGradientPicker = function (visualiser) {
         button.style.margin = '5px';
         button.style.height = '50px';
         button.style.width = '50px';
-        button.setAttribute('onclick', 'myBundle.gradientColourClicked(this)');
+        button.addEventListener('click', () => gradientColourClicked(visualiser, button));
         button.setAttribute('currentColour', i === 0 ? 'true' : 'false');
         button.style.border = i === 0 ? '3px solid #e7e7e7' : '2px solid #999997';
         gradientButtons.appendChild(button);
@@ -134,7 +134,7 @@ createHuePicker = function (visualiser) {
     close.style.color = colour;
     close.style.float = 'right';
     close.style.marginRight = '20px';
-    close.setAttribute('onclick', 'myBundle.closeHuePicker()');
+    close.addEventListener('click', () => closeHuePicker());
 
     document.body.appendChild(prompt);
     prompt.appendChild(title);
@@ -164,7 +164,7 @@ createHuePicker = function (visualiser) {
         }
         colourButton.style.backgroundColor = `hsl(${colour.hue}, 100%, 50%)`;
         colourButton.setAttribute('hue', colour.hue)
-        colourButton.onclick(colourButton);
+        hueColourClicked(visualiser, colourButton);
     });
 
     let gradientButtons = document.createElement('div');
@@ -175,13 +175,14 @@ createHuePicker = function (visualiser) {
     let colourNumber = 1;
     button.id = 'colour-' + colourNumber + '-button';
     button.setAttribute('index', 0);
+    button.setAttribute('hue', visualiser.profiles[visualiser.profileIndex].hue);
     button.textContent = " ";
     button.style.backgroundColor = `hsl(${visualiser.profiles[visualiser.profileIndex].hue},100%,50%)`|| 'rgba(0, 0, 0, 0)';
     button.style.margin = '5px';
     button.style.height = '50px';
     button.style.width = '50px';
 
-    button.setAttribute('onclick', 'myBundle.hueColourClicked(this)');
+    button.addEventListener('click', () => hueColourClicked(visualiser, button));
     button.setAttribute('currentColour', 'true');
     button.style.border = '3px solid #e7e7e7';
     gradientButtons.appendChild(button);
@@ -256,12 +257,11 @@ closeColourGradientPicker = function (visualiser) {
     document.body.removeChild(document.querySelector('#blockingDiv'))
 }
 
-closeHuePicker = function (visualiser) {
+closeHuePicker = function () {
     document.body.removeChild(document.querySelector('#huePicker'))
     document.body.removeChild(document.querySelector('#blockingDiv'))
 }
 
 module.exports = {
-    createColourGradientPicker, gradientColourClicked, clearGradientColour, closeColourGradientPicker,
-    createHuePicker, hueColourClicked, closeHuePicker
+    createColourGradientPicker, createHuePicker
 }

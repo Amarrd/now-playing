@@ -2,8 +2,6 @@ const audioEncoder = require('audio-encoder');
 const acrCloud = require('./acrCloud')
 const FlowVisualiser = require('./flowVisualiser')
 const CircleVisualiser = require('./circleVisualiser')
-const BarVisualiser = require('./barVisualiser')
-const colourPicker = require('./colourPicker');
 const utils = require('./utils');
 const synthAudio = require('./synthAudio');
 
@@ -90,13 +88,11 @@ function updateSong() {
 							console.log('Identifying recording')
 							acrCloud.identify(encodedAudio, function (body, err) {
 								if (err) {
-									console.log("Error:")
-									console.log(err);
-									processResponse(err);
+									console.error('Error identifying recording:', err);
+									songNotIdentified('Lookup failed');
 									return;
 								}
-								console.log("Response:")
-								console.log(body);
+								console.log('Response:', body);
 								processResponse(body)
 
 							});
@@ -133,12 +129,16 @@ function processResponse(response) {
 			identifyFunction = setTimeout(() => updateSong(), delay);
 		}
 	} else {
-		fadeOut('#current-song')
-		if (autoMode) {
-			delay = 60000
-			console.log('Not found, setting detection delay to ' + delay + 'ms');
-			identifyFunction = setTimeout(() => updateSong(), delay);
-		}
+		songNotIdentified('Not found');
+	}
+}
+
+function songNotIdentified(reason) {
+	fadeOut('#current-song')
+	if (autoMode) {
+		const delay = 60000
+		console.log(reason + ', setting detection delay to ' + delay + 'ms');
+		identifyFunction = setTimeout(() => updateSong(), delay);
 	}
 }
 
@@ -236,7 +236,7 @@ function addSwitchButton(direction) {
 	button.id = direction + 'Switch';
 	button.setAttribute('type', 'button');
 	button.setAttribute('value', 'left');
-	button.setAttribute('onclick', 'myBundle.switchVisualiser(this.id)');
+	button.addEventListener('click', () => switchVisualiser(button.id));
 	button.innerHTML = direction === 'left' ? '&#8592;' : '&#8594;';
 	button.style.fontSize = '22px'
 	button.style.backgroundColor = 'rgba(0, 0, 0, 0.5)'
@@ -263,61 +263,15 @@ function switchVisualiser(id) {
 	localStorage.setItem('currentVisualiser', visualiserIndex);
 }
 
-function submitCredentials() {
-	acrCloud.submitCredentials();
+// Attached once: these elements are in index.html, so they outlive visualiser switches
+function addPageListeners() {
+	document.querySelector('#myCanvas').addEventListener('click', canvasClicked);
+	document.querySelector('#profileTransition').addEventListener('change', toggleTransition);
+	document.querySelector('#autoToggle').addEventListener('click', toggleAuto);
+	document.querySelector('#updateButton').addEventListener('click', updateSong);
 }
 
-function cancelCredentials() {
-	acrCloud.cancelCredentials();
-}
-
-function changeProfile(value) {
-	utils.changeProfile(currentVisualiser, value - 1);
-}
-
-function changeOption(option) {
-	utils.changeOption(currentVisualiser, option)
-}
-
-function saveProfile() {
-	utils.saveProfile(currentVisualiser);
-}
-
-function resetProfile() {
-	utils.resetProfile(currentVisualiser);
-}
-
-function createColourGradientPicker() {
-	colourPicker.createColourGradientPicker(currentVisualiser);
-}
-
-function closeColourGradientPicker() {
-	colourPicker.closeColourGradientPicker(currentVisualiser);
-}
-
-function createHuePicker() {
-	colourPicker.createHuePicker(currentVisualiser);
-}
-
-function closeHuePicker() {
-	colourPicker.closeHuePicker(currentVisualiser);
-}
-
-function clearGradientColour() {
-	colourPicker.clearGradientColour();
-}
-
-function gradientColourClicked(colour) {
-	colourPicker.gradientColourClicked(currentVisualiser, colour);
-}
-
-function hueColourClicked(colour) {
-	colourPicker.hueColourClicked(currentVisualiser, colour);
-}
-
-module.exports = {
-	startVisualiser, updateSong, changeProfile, saveProfile, toggleTransition, resetProfile,
-	changeOption, toggleAuto, submitCredentials, cancelCredentials, canvasClicked, switchVisualiser,
-	createColourGradientPicker, closeColourGradientPicker, clearGradientColour, gradientColourClicked,
-	createHuePicker, hueColourClicked, closeHuePicker
-}
+window.addEventListener('load', () => {
+	addPageListeners();
+	startVisualiser();
+});

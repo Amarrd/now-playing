@@ -122,16 +122,16 @@ class Visualiser {
         openColour.id = 'addColours'
         openColour.innerHTML = 'Configure Gradient'
         openColour.className = 'controlButtons';
-        openColour.setAttribute('onclick', 'myBundle.createColourGradientPicker()');
+        openColour.addEventListener('click', () => colourPicker.createColourGradientPicker(this));
         controls.appendChild(openColour);
 
-        utils.createNumberInput('Ring Count', 'ringCount', 1, 30)
-        utils.createNumberInput('Ring Distance', 'ringDistance', 0, 100)
-        utils.createNumberInput('Dot Multiplier', 'dotModifier', 1, 30)
-        utils.createNumberInput('Dot Minimum', 'dotMin', 0, 100)
-        utils.createNumberInput('Dot Growth', 'dotGrowth', 0, 100)
-        utils.createNumberInput('Sensitivity', 'sensitivity', 0, 10);
-        utils.createNumberInput('Rotation Speed', 'rotationSpeed', -20, 20)
+        utils.createNumberInput(this, 'Ring Count', 'ringCount', 1, 30)
+        utils.createNumberInput(this, 'Ring Distance', 'ringDistance', 0, 100)
+        utils.createNumberInput(this, 'Dot Multiplier', 'dotModifier', 1, 30)
+        utils.createNumberInput(this, 'Dot Minimum', 'dotMin', 0, 100)
+        utils.createNumberInput(this, 'Dot Growth', 'dotGrowth', 0, 100)
+        utils.createNumberInput(this, 'Sensitivity', 'sensitivity', 0, 10);
+        utils.createNumberInput(this, 'Rotation Speed', 'rotationSpeed', -20, 20)
 
         let alternateLabel = document.createElement('label');
         alternateLabel.innerHTML = 'Alternate Rings ';
@@ -141,7 +141,7 @@ class Visualiser {
         alternateInput.setAttribute('type', 'checkbox');
         alternateInput.id = 'alternateRings';
         alternateInput.setAttribute('name', 'alternateRings');
-        alternateInput.setAttribute('onchange', 'myBundle.changeOption(alternateRings)');
+        alternateInput.addEventListener('change', () => utils.changeOption(this, alternateInput));
 
         alternateLabel.appendChild(alternateInput);
         controls.appendChild(alternateLabel);

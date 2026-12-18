@@ -1,6 +1,7 @@
 const Microphone = require("./microphone");
 const Effect = require("./flowEffect");
 const utils = require('./utils')
+const colourPicker = require('./colourPicker')
 
 class Visualiser {
 
@@ -75,18 +76,18 @@ class Visualiser {
         openColour.id = 'addColours'
         openColour.innerHTML = 'Change Hue'
         openColour.className = 'controlButtons';
-        openColour.setAttribute('onclick', 'myBundle.createHuePicker()');
+        openColour.addEventListener('click', () => colourPicker.createHuePicker(this));
         controls.appendChild(openColour);
 
-        utils.createNumberInput('Hue Shift', 'hueShift', 1, 360)
-        utils.createNumberInput('Sensitivity', 'volume', 1, 200)
-        utils.createNumberInput('Curve', 'curve', 0, 100)
-        utils.createNumberInput('Zoom', 'zoom', 0, 100)
-        utils.createNumberInput('Particles', 'particles', 1, 3000)
-        utils.createNumberInput('Line Width', 'lineWidth', 1, 10)
-        utils.createNumberInput('Horizontal Scroll', 'xAdjustment', -10, 10)
-        utils.createNumberInput('Vertical scroll', 'yAdjustment', -10, 10)
-        utils.createSelectInput('Direction', 'direction', directions)
+        utils.createNumberInput(this, 'Hue Shift', 'hueShift', 1, 360)
+        utils.createNumberInput(this, 'Sensitivity', 'volume', 1, 200)
+        utils.createNumberInput(this, 'Curve', 'curve', 0, 100)
+        utils.createNumberInput(this, 'Zoom', 'zoom', 0, 100)
+        utils.createNumberInput(this, 'Particles', 'particles', 1, 3000)
+        utils.createNumberInput(this, 'Line Width', 'lineWidth', 1, 10)
+        utils.createNumberInput(this, 'Horizontal Scroll', 'xAdjustment', -10, 10)
+        utils.createNumberInput(this, 'Vertical scroll', 'yAdjustment', -10, 10)
+        utils.createSelectInput(this, 'Direction', 'direction', directions)
     }
 
     updateControls() {

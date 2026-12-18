@@ -12,7 +12,7 @@ class Microphone {
             this.initialised = true;
             this.lastVolume = 0;
         }.bind(this)).catch(error => {
-            console.log(error);
+            console.error('Error accessing microphone:', error);
             alert(error);
         });
     }
