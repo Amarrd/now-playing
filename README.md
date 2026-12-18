@@ -4,7 +4,7 @@ A visualiser that adds profiles and control functionality to a range of JS canva
 
 Click the visuals or press 'M' to open the controls. From there you can switch visualiser, pick one of its profiles, and edit, save or reset it. If a song has been detected, details can be toggled by pressing 'S'.
 
-The profile changes every minute, except while the controls are open. Songs are identified automatically once ACRCloud credentials have been entered, but not while it's silent. After a miss it waits 1 minute before trying again, then 2, 4 and so on up to 10, as ACRCloud's free plan only allows 100 lookups. If the limit is reached it pauses until the next day (midnight UTC), even if the app is reopened; turning auto identify off and on again tries sooner. Both can be changed in the controls, and go back to these defaults when the page is reloaded.
+The profile changes every minute, except while the controls are open. To stay on one for a while, lock it with A or Enter while the controls are closed, and press again to unlock. The lock isn't remembered between visits. Songs are identified automatically once ACRCloud credentials have been entered, but not while it's silent. After a miss it waits 1 minute before trying again, then 2, 4 and so on up to 10, as ACRCloud's free plan only allows 100 lookups. If the limit is reached it pauses until the next day (midnight UTC), even if the app is reopened; turning auto identify off and on again tries sooner. Both can be changed in the controls, and are remembered between visits.
 
 An Xbox controller works too. Press one of its buttons with the page open for the browser to find it. The mouse cursor is hidden while you use it, or after a few seconds without moving the mouse.
 
@@ -14,7 +14,7 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | Left / Right | D-pad or left stick | Switch visualiser | Adjust the highlighted control (hold to go faster) |
 | Up / Down | D-pad or left stick | Switch profile | Move the highlight |
 | [ / ] | LB / RB | | Switch tab |
-| Enter | A | | Press the highlighted control |
+| Enter | A | Lock or unlock the profile | Press the highlighted control |
 | | LT / RT | | Switch profile |
 | S | X | Show or hide song details | Same |
 | | Y | Identify the song | Same |
@@ -31,7 +31,7 @@ Press 'B' to show or hide a bass monitor, comparing the bass in the music with t
 
 Press 'N' to turn volume normalising on or off (on by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
 
-Access credentials and saved profiles are stored in your browser's local storage.
+Access credentials, saved profiles and app-wide settings are stored in your browser's local storage.
 
 ## Adding a control
 

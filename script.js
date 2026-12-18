@@ -30,6 +30,7 @@ if (!visualisers[visualiserIndex]) {
 }
 var panel;
 var transitionTimer;
+var profileLocked = false; // Stops the timed profile changes for now. Not saved, so it's off again next time
 
 function startVisualiser() {
 	currentVisualiser = new visualisers[visualiserIndex](audioPromise);
@@ -73,8 +74,13 @@ function profilePicker(visualiser) {
 	};
 }
 
-// Settings that stay the same whichever visualiser is showing
-const appValues = { autoIdentify: true, transition: 1, brightness: Number(localStorage.getItem('brightness')) || 100 }; // transition is in minutes
+// Settings that stay the same whichever visualiser is showing. Saved whenever one changes, and kept between visits
+const appValues = {
+	autoIdentify: true,
+	transition: 1, // Minutes
+	brightness: Number(localStorage.getItem('brightness')) || 100, // It used to be saved on its own
+	...JSON.parse(localStorage.getItem('appSettings')), // Replaces the defaults above. Adds nothing if none are saved yet
+};
 const appSettings = {
 	settings: [
 		{ key: 'credentials', label: 'Enter ACR credentials', type: 'action', tab: 'Song', visible: () => acrCloud.credentialsRequired(), run: enterCredentials },
@@ -82,7 +88,7 @@ const appSettings = {
 		{ key: 'autoIdentify', label: 'Auto identify', type: 'toggle', tab: 'Song', visible: () => !acrCloud.credentialsRequired() },
 		{
 			key: 'transition', label: 'Change profile', type: 'notches', tab: 'General', stops: [0, 0.5, 1, 2, 5],
-			format: minutes => minutes === 0 ? 'Off' : `${minutes} min`,
+			format: minutes => profileLocked ? 'Locked' : minutes === 0 ? 'Off' : `${minutes} min`,
 		},
 		// Stops short of 0, which would look like the app had stopped working
 		{ key: 'brightness', label: 'Brightness', type: 'slider', tab: 'General', min: 10, max: 100, step: 5, format: percent => `${percent}%` },
@@ -91,6 +97,7 @@ const appSettings = {
 	get: key => appValues[key],
 	set: (key, value) => {
 		appValues[key] = value;
+		localStorage.setItem('appSettings', JSON.stringify(appValues));
 		if (key === 'autoIdentify') {
 			misses = 0;
 			if (value) {
@@ -100,10 +107,11 @@ const appSettings = {
 			startAutoIdentify();
 		}
 		if (key === 'transition') {
+			profileLocked = false; // Choosing a time means it should change again
 			restartTransition();
+			panel.refresh();
 		}
 		if (key === 'brightness') {
-			localStorage.setItem('brightness', value);
 			applyBrightness();
 		}
 	},
@@ -208,7 +216,7 @@ function nextProfile(direction) {
 // Starts counting from now, so a profile always gets its full time
 function restartTransition() {
 	clearTimeout(transitionTimer);
-	if (appValues.transition > 0) {
+	if (appValues.transition > 0 && !profileLocked) {
 		transitionTimer = setTimeout(() => {
 			// Don't change profile while its settings are being edited
 			if (panel.isOpen) {
@@ -218,6 +226,18 @@ function restartTransition() {
 			}
 		}, appValues.transition * 60 * 1000);
 	}
+}
+
+// For trying things out on one profile. It can still be changed by hand, and the lock stays on
+function toggleProfileLock() {
+	if (appValues.transition === 0) {
+		utils.showToast('Change profile is off, so the profile is already staying put');
+		return;
+	}
+	profileLocked = !profileLocked;
+	restartTransition();
+	panel.refresh();
+	utils.showToast(profileLocked ? 'Profile locked' : 'Profile unlocked');
 }
 
 function updateSong() {
@@ -420,6 +440,7 @@ const whenClosed = {
 	// Like changing channel. The bumpers and triggers are left free for performance controls
 	up: () => nextProfile(1),
 	down: () => nextProfile(-1),
+	select: toggleProfileLock,
 };
 const whenOpen = {
 	...always,
