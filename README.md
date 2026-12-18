@@ -10,6 +10,8 @@ Controls can be toggled by clicking anywhere on the screen. If a song has been d
 
 An access key & access secret will be required to use the identification functionality. Accounts with a free trial, plus a limited number of free requests, can be created at [ACR's website](https://www.acrcloud.com/). Keys should be created for an 'Audio & Video Recognition' project.
 
+Press 'L' to show or hide an input level meter, for setting the gain of whatever feeds the audio input.
+
 Access credentials and saved profiles are stored in your browser's local storage.
 
 ## Building
