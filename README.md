@@ -12,4 +12,11 @@ An access key & access secret will be required to use the identification functio
 
 Access credentials and saved profiles are stored in your browser's local storage.
 
-In order to build and run, browserify is required, e.g: 'browserify --s myBundle script.js -o bundle.js'
+## Building
+
+Requires Node.js. Install dependencies once with `npm install`, then:
+
+- `npm run dev` builds `bundle.js`, rebuilds on every change and serves the site at http://127.0.0.1:8000 with live reload.
+- `npm run build` writes a minified `bundle.js`.
+
+`bundle.js` is not committed. Each push to `main` runs a GitHub Action (`.github/workflows/deploy.yml`) that builds it and deploys the site to GitHub Pages.

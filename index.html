@@ -12,6 +12,12 @@
 	<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.4.0/css/font-awesome.min.css">
 	<script src="bundle.js"></script>
 	<script src="fullscreen.js"></script>
+	<script>
+		// Live reload when running `npm run dev` (esbuild's dev server)
+		if (location.host === '127.0.0.1:8000') {
+			new EventSource('/esbuild').addEventListener('change', () => location.reload());
+		}
+	</script>
 </head>
 
 <body onload="myBundle.startVisualiser()">

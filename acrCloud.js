@@ -1,5 +1,3 @@
-const crypto = require('crypto');
-const FormData = require('form-data');
 const options = require('./acrConfig.json');
 
 const clearLocal = false;
@@ -104,36 +102,35 @@ function submitCredentials() {
 	});
 }
 
-function identify(data, cb) {
+async function identify(data, cb) {
+	try {
+		const accessKey = localStorage.getItem('accessKey');
+		const accessSecret = localStorage.getItem('accessSecret');
+		const timestamp = new Date().getTime() / 1000;
 
-	const accessKey = localStorage.getItem('accessKey');
-	const accessSecret = localStorage.getItem('accessSecret');
-	const current_date = new Date();
-	const timestamp = current_date.getTime() / 1000;
+		const stringToSign = buildStringToSign('POST',
+			options.endpoint,
+			accessKey,
+			options.data_type,
+			options.signature_version,
+			timestamp);
 
-	var stringToSign = buildStringToSign('POST',
-		options.endpoint,
-		accessKey,
-		options.data_type,
-		options.signature_version,
-		timestamp);
+		const signature = await sign(stringToSign, accessSecret);
 
-	var signature = sign(stringToSign, accessSecret);
+		const form = new FormData();
+		form.append('sample', data);
+		form.append('sample_bytes', data.length);
+		form.append('access_key', accessKey);
+		form.append('data_type', options.data_type);
+		form.append('signature_version', options.signature_version);
+		form.append('signature', signature);
+		form.append('timestamp', timestamp);
 
-	var form = new FormData();
-	form.append('sample', data);
-	form.append('sample_bytes', data.length);
-	form.append('access_key', accessKey);
-	form.append('data_type', options.data_type);
-	form.append('signature_version', options.signature_version);
-	form.append('signature', signature);
-	form.append('timestamp', timestamp);
-
-	fetch("https://" + options.host + options.endpoint,
-		{ method: 'POST', body: form })
-		.then((res) => { return res.text() })
-		.then((res) => { cb(res, null) })
-		.catch((err) => { cb(null, err) });
+		const res = await fetch("https://" + options.host + options.endpoint, { method: 'POST', body: form });
+		cb(await res.text(), null);
+	} catch (err) {
+		cb(null, err);
+	}
 }
 
 function addSnackbar(text, colour) {
@@ -153,10 +150,13 @@ function buildStringToSign(method, uri, accessKey, dataType, signatureVersion, t
 	return [method, uri, accessKey, dataType, signatureVersion, timestamp].join('\n');
 }
 
-function sign(signString, accessSecret) {
-	return crypto.createHmac('sha1', accessSecret)
-		.update(Buffer.from(signString, 'utf-8'))
-		.digest().toString('base64');
+// HMAC-SHA1 of signString, base64 encoded, using the browser's Web Crypto API.
+async function sign(signString, accessSecret) {
+	const encoder = new TextEncoder();
+	const key = await crypto.subtle.importKey('raw', encoder.encode(accessSecret),
+		{ name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+	const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(signString));
+	return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
 module.exports = { identify, credentialsRequired, cancelCredentials, createCredentialsDialogue, submitCredentials }

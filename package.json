@@ -1,0 +1,18 @@
+{
+  "name": "now-playing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Audio visualiser with song identification via ACRCloud",
+  "scripts": {
+    "build": "esbuild script.js --bundle --format=iife --global-name=myBundle --minify --outfile=bundle.js",
+    "dev": "esbuild script.js --bundle --format=iife --global-name=myBundle --sourcemap --outfile=bundle.js --watch --servedir=. --serve=127.0.0.1:8000"
+  },
+  "dependencies": {
+    "@jaames/iro": "5.5.2",
+    "audio-encoder": "1.0.4",
+    "javascript-color-gradient": "2.4.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
