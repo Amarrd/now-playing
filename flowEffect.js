@@ -7,7 +7,6 @@ class FlowEffect {
         this.height = canvas.height;
         this.options = options;
         this.particles = [];
-        this.numberOfParticles = options.particles;
         this.cellSize = 20;
         this.rows;
         this.cols;
@@ -15,28 +14,17 @@ class FlowEffect {
         this.curve = 0.3;
         this.zoom = 0.1
         this.counter = 0;
-        this.updateEffect(true, 0, this.options);
-
-        window.addEventListener('resize', e => {
-            let newWidth = e.target.innerWidth;
-            let newHeight = e.target.innerHeight;
-            canvas.width = newWidth;
-            canvas.height = newHeight;
-            this.width = canvas.width;
-            this.height = canvas.height;
-
-            let containers = ['#profiles', '#controls-container'];
-            containers.forEach(id => {
-                let container = document.querySelector(id);
-                let height = (window.innerHeight - container.offsetHeight)/2;
-                container.style.top = height + 'px'
-            })
-            
-            this.updateEffect(false, 0, this.options);
-        })
+        this.updateEffect(0, options);
+        this.updateParticleCount(options);
     }
 
-    updateEffect(createParticles, volume, options, particleDiff) {
+    resize(width, height) {
+        this.width = width;
+        this.height = height;
+        this.updateEffect(0, this.options);
+    }
+
+    updateEffect(volume, options) {
         this.options = options;
         this.rows = Math.floor(this.height / this.cellSize);
         this.cols = Math.floor(this.width / this.cellSize);
@@ -50,20 +38,6 @@ class FlowEffect {
             }
         }
         this.counter += 0.01;
-
-        if (createParticles) {
-            let newParticles;
-            if (particleDiff || particleDiff === 0) {
-                newParticles = particleDiff < 0 ? -particleDiff : 0;
-            } else {
-                newParticles = options.particles;
-            }
-            for (let i = 0; i < newParticles; i++) {
-                let particle = new Particle.FlowParticle(this);
-                particle.reset(volume, options)
-                this.particles.push(particle);
-            }
-        }
     }
 
     render(context, volume) {
@@ -73,12 +47,15 @@ class FlowEffect {
         })
     }
 
-    clearParticles(particleDiff) {
-        if (particleDiff > 0) {
-            for (let i = 0; i < particleDiff; i++) {
-                let particle = this.particles.shift();
-                particle.history = [];
-            }
+    // Add or remove particles to match the profile's setting
+    updateParticleCount(options) {
+        this.options = options;
+        const count = Math.max(0, Number(options.particles));
+        this.particles.splice(count);
+        while (this.particles.length < count) {
+            let particle = new Particle.FlowParticle(this);
+            particle.reset(0, options);
+            this.particles.push(particle);
         }
     }
 }

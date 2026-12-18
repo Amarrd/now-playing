@@ -1,53 +1,30 @@
-const Microphone = require("./microphone");
+const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
 const utils = require('./utils')
 const colourPicker = require('./colourPicker')
 
-class Visualiser {
-
+class FlowVisualiser extends BaseVisualiser {
     constructor(audioPromise) {
-        this.name = 'Flow Field';
-        this.profiles = require("./flowDefaultProfiles.json")
-        this.defaultProfiles = JSON.parse(JSON.stringify(this.profiles));
-        this.canvas = document.querySelector('#myCanvas');
-        this.ctx = this.canvas.getContext('2d');
-        this.canvas.width = window.innerWidth;
-        this.canvas.height = window.innerHeight;
-        this.profileIndex = Number(localStorage.getItem(`${this.name}-profileIndex`)) || 0;
-        this.microphone = new Microphone.Microphone(audioPromise);
-        this.active = true;
-        this.sliderPicker;
-        this.themeHue;
-
-        this.setupControls();
-        utils.setupProfiles(this);
-        utils.setOptions(this);
-        utils.updateColours(this);
-
+        super('Flow Field', require("./flowDefaultProfiles.json"), audioPromise);
         this.maxV = 0;
-        this.ctx.lineWidth = 1;
-        this.transitionInterval = 0;
-        this.intervalFunction;
-        this.effect = new Effect.FlowEffect(this.canvas, this.profiles[this.profileIndex]);
+        this.effect = new Effect.FlowEffect(this.canvas, this.profile);
         this.effect.render(this.ctx, 1);
-        this.animate();
-        utils.toggleProfileTransition(this, document.querySelector('#profileTransition').value);
+        this.start();
     }
 
-    animate() {
-        if (this.microphone.initialised) {
-            this.ctx.lineCap = "round";
-            this.ctx.lineJoin = "round";
-            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-            let normVolume = this.getNormalisedVolume(this.microphone);
-            this.effect.updateEffect(false, normVolume, this.profiles[this.profileIndex]);
-            this.effect.render(this.ctx, normVolume);
-        }
-        if (this.active) {
-            requestAnimationFrame(this.animate.bind(this));
-        }
+    resize() {
+        super.resize();
+        this.effect.resize(this.canvas.width, this.canvas.height);
     }
 
+    draw() {
+        this.ctx.lineCap = "round";
+        this.ctx.lineJoin = "round";
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        let normVolume = this.getNormalisedVolume(this.microphone);
+        this.effect.updateEffect(normVolume, this.profile);
+        this.effect.render(this.ctx, normVolume);
+    }
 
     getNormalisedVolume(microphone) {
         var volume = microphone.getVolume();
@@ -58,7 +35,7 @@ class Visualiser {
         if (volume < this.maxV * 0.2) {
             this.maxV = volume;
         }
-        let adjVolume = Math.floor(volume * this.profiles[this.profileIndex].volume) / 10;
+        let adjVolume = Math.floor(volume * this.profile.volume) / 10;
         let adjMaxV = this.maxV * 1.2
         let normVolume = (adjVolume - minV) / (adjMaxV - minV);
         return normVolume || 0;
@@ -92,7 +69,7 @@ class Visualiser {
     }
 
     updateControls() {
-        //no op
+        this.effect.updateParticleCount(this.profile);
     }
 
     getProfileHue(index) {
@@ -101,4 +78,4 @@ class Visualiser {
     }
 }
 
-module.exports = { Visualiser };
+module.exports = FlowVisualiser;

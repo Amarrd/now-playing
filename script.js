@@ -21,7 +21,7 @@ var initialised = false;
 
 function startVisualiser() {
 	utils.createProfileTitle();
-	currentVisualiser = new visualisers[visualiserIndex].Visualiser(audioPromise);
+	currentVisualiser = new visualisers[visualiserIndex](audioPromise);
 	utils.createVisualiserTitle(currentVisualiser)
 	if (!initialised) {
 		addSwitchButtons();
@@ -252,7 +252,7 @@ function addSwitchButton(direction) {
 }
 
 function switchVisualiser(id) {
-	utils.teardown(currentVisualiser);
+	currentVisualiser.teardown();
 	if (id.includes('left')) {
 		visualiserIndex = visualiserIndex === 0 ? visualisers.length - 1 : visualiserIndex - 1;
 	} else {

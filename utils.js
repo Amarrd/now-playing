@@ -29,8 +29,6 @@ function loadProfiles(visualiser) {
 }
 
 function setupProfiles(visualiser) {
-  loadProfiles(visualiser);
-
   let profileContainer = document.querySelector('#profiles');
   profileContainer.style.opacity = 1;
   for (let profileIndex = 0; profileIndex < visualiser.profiles.length; profileIndex++) {
@@ -111,12 +109,6 @@ function changeProfile(visualiser, index) {
   console.log('Changed to profile ' + profileNumber(visualiser));
   setOptions(visualiser)
   updateColours(visualiser);
-  if (visualiser.name === 'flow field' && visualiser.effect) {
-    let previousParticleCount = visualiser.profiles[visualiser.profileIndex].particles;
-    let particleDiff = previousParticleCount - visualiser.profiles[visualiser.profileIndex].particles;
-    visualiser.effect.clearParticles(particleDiff);
-    visualiser.effect.updateEffect(true, 0, visualiser.profiles[visualiser.profileIndex], particleDiff)
-  }
   toggleProfileTransition(visualiser, document.querySelector('#profileTransition').value)
   visualiser.updateControls();
   localStorage.setItem(`${visualiser.name}-profileIndex`, visualiser.profileIndex)
@@ -131,28 +123,21 @@ function createProfileTitle() {
 
 function setOptions(visualiser) {
   document.querySelector('#controls-title').innerHTML = 'Profile ' + profileNumber(visualiser);
-  Object.keys(visualiser.profiles[visualiser.profileIndex]).forEach(key => {
+  Object.keys(visualiser.profile).forEach(key => {
     let control = document.querySelector(`#${key}`);
     if (!control) {
       return;
     }
     if (control.type === 'checkbox') {
-      control.checked = visualiser.profiles[visualiser.profileIndex][key];
+      control.checked = visualiser.profile[key];
     } else {
-      control.value = visualiser.profiles[visualiser.profileIndex][key];
+      control.value = visualiser.profile[key];
     }
   });
 }
 
 function changeOption(visualiser, option) {
-  if (visualiser.name === 'flow field' && option.id === 'particles') {
-    let particleDiff = visualiser.profiles[visualiser.profileIndex][option.id] - option.value;
-    visualiser.profiles[visualiser.profileIndex][option.id] = option.value;
-    visualiser.effect.clearParticles(particleDiff);
-    visualiser.effect.updateEffect(true, 0, visualiser.profiles[visualiser.profileIndex], particleDiff)
-  } else {
-    visualiser.profiles[visualiser.profileIndex][option.id] = option.type === 'checkbox' ? option.checked : option.value;
-  }
+  visualiser.profile[option.id] = option.type === 'checkbox' ? option.checked : option.value;
   visualiser.updateControls();
   updateColours(visualiser);
 }
@@ -207,7 +192,7 @@ function updateColours(visualiser) {
 }
 
 function saveProfile(visualiser) {
-  let profile = JSON.stringify(visualiser.profiles[visualiser.profileIndex]);
+  let profile = JSON.stringify(visualiser.profile);
   localStorage.setItem(profileStorageKey(visualiser), profile);
   console.log('Saved profile ' + profileNumber(visualiser));
   console.log(profile);
@@ -277,24 +262,8 @@ function transitionProfile(visualiser, currentInterval) {
   }
 }
 
-function teardown(visualiser) {
-  visualiser.ctx.save();
-  visualiser.ctx.setTransform(1, 0, 0, 1, 0, 0);
-  visualiser.ctx.clearRect(0, 0, visualiser.canvas.width, visualiser.canvas.height);
-  visualiser.ctx.restore();
-  visualiser.active = false;
-
-  toggleProfileTransition(visualiser, 0);
-
-  let profileContainer = document.querySelector('#profiles');
-  profileContainer.replaceChildren();
-
-  let controls = document.querySelector('#controls')
-  controls.replaceChildren();
-}
-
 module.exports = {
   map, loadProfiles, setupProfiles, changeProfile, createProfileTitle, createErrorSnackBar, setOptions, changeOption,
-  updateColours, createVisualiserTitle, createNumberInput, createSelectInput, saveProfile, resetProfile, toggleProfileTransition, teardown
+  updateColours, createVisualiserTitle, createNumberInput, createSelectInput, saveProfile, resetProfile, toggleProfileTransition
 }
 

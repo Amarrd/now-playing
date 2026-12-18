@@ -43,7 +43,7 @@ function createColourGradientPicker(visualiser) {
 
     visualiser.sliderPicker = new iro.ColorPicker("#gradientPicker", {
         width: 350,
-        color: visualiser.profiles[visualiser.profileIndex].gradientColours[0],
+        color: visualiser.profile.gradientColours[0],
         borderWidth: 3,
         borderColor: "black",
         layout: [
@@ -87,7 +87,7 @@ function createColourGradientPicker(visualiser) {
         button.id = 'colour-' + colourNumber + '-button';
         button.setAttribute('index', i);
         button.textContent = " ";
-        button.style.backgroundColor = visualiser.profiles[visualiser.profileIndex].gradientColours[i] || 'rgba(0, 0, 0, 0)';
+        button.style.backgroundColor = visualiser.profile.gradientColours[i] || 'rgba(0, 0, 0, 0)';
         button.style.margin = '5px';
         button.style.height = '50px';
         button.style.width = '50px';
@@ -143,7 +143,7 @@ function createHuePicker(visualiser) {
 
     visualiser.sliderPicker = new iro.ColorPicker("#huePicker", {
         width: 350,
-        color: `hsl(${visualiser.profiles[visualiser.profileIndex].hue}, 50%, 100%)`,
+        color: `hsl(${visualiser.profile.hue}, 50%, 100%)`,
         borderWidth: 3,
         borderColor: "black",
         layout: [
@@ -175,9 +175,9 @@ function createHuePicker(visualiser) {
     let colourNumber = 1;
     button.id = 'colour-' + colourNumber + '-button';
     button.setAttribute('index', 0);
-    button.setAttribute('hue', visualiser.profiles[visualiser.profileIndex].hue);
+    button.setAttribute('hue', visualiser.profile.hue);
     button.textContent = " ";
-    button.style.backgroundColor = `hsl(${visualiser.profiles[visualiser.profileIndex].hue},100%,50%)`;
+    button.style.backgroundColor = `hsl(${visualiser.profile.hue},100%,50%)`;
     button.style.margin = '5px';
     button.style.height = '50px';
     button.style.width = '50px';
@@ -210,12 +210,12 @@ function gradientColourClicked(visualiser, colour) {
     colour.setAttribute('currentColour', 'true');
     colour.style.border = '3px solid #e7e7e7'
 
-    visualiser.profiles[visualiser.profileIndex].gradientColours = Array.from(document.querySelector('#gradientButtons').childNodes)
+    visualiser.profile.gradientColours = Array.from(document.querySelector('#gradientButtons').childNodes)
         .map(button => new iro.Color(button.style.backgroundColor).hexString)
         .filter(colour => colour != "#000000");
 
     visualiser.gradientArray = new Gradient()
-        .setColorGradient(...visualiser.profiles[visualiser.profileIndex].gradientColours)
+        .setColorGradient(...visualiser.profile.gradientColours)
         .setMidpoint(500)
         .getColors();
 
@@ -224,7 +224,7 @@ function gradientColourClicked(visualiser, colour) {
 
 
 function hueColourClicked(visualiser, colourButton) {
-    visualiser.profiles[visualiser.profileIndex].hue = Math.round(colourButton.getAttribute('hue'));
+    visualiser.profile.hue = Math.round(colourButton.getAttribute('hue'));
     utils.setOptions(visualiser)
     utils.updateColours(visualiser);
 }
@@ -238,17 +238,17 @@ function clearGradientColour() {
 }
 
 function closeColourGradientPicker(visualiser) {
-    visualiser.profiles[visualiser.profileIndex].gradientColours = Array.from(document.querySelector('#gradientButtons').childNodes)
+    visualiser.profile.gradientColours = Array.from(document.querySelector('#gradientButtons').childNodes)
         .map(button => new iro.Color(button.style.backgroundColor).hexString)
         .filter(colour => colour != "#000000");
 
-    if (visualiser.profiles[visualiser.profileIndex].gradientColours.length < 2) {
+    if (visualiser.profile.gradientColours.length < 2) {
         utils.createErrorSnackBar('At least two colours are required')
         return;
     }
 
     visualiser.gradientArray = new Gradient()
-        .setColorGradient(...visualiser.profiles[visualiser.profileIndex].gradientColours)
+        .setColorGradient(...visualiser.profile.gradientColours)
         .setMidpoint(500)
         .getColors();
 
