@@ -129,9 +129,9 @@ function processResponse(response) {
 			identifyFunction = setTimeout(() => updateSong(), delay);
 		}
 	} else {
+		fadeOut('#current-song')
 		if (autoMode) {
 			delay = 60000
-			fadeOut('#current-song')
 			console.log('Not found, setting detection delay to ' + delay + 'ms');
 			identifyFunction = setTimeout(() => updateSong(), delay);
 		}

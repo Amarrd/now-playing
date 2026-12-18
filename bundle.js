@@ -26844,10 +26844,10 @@ class Visualiser {
         controls.appendChild(openColour);
 
         utils.createNumberInput('Ring Count', 'ringCount', 1, 30)
-        utils.createNumberInput('Ring Distance', 'ringDistance', 30, 100)
+        utils.createNumberInput('Ring Distance', 'ringDistance', 0, 100)
         utils.createNumberInput('Dot Multiplier', 'dotModifier', 1, 30)
-        utils.createNumberInput('Dot Min', 'dotMin', 5, 100)
-        utils.createNumberInput('Dot Growth', 'dotGrowth', 5, 100)
+        utils.createNumberInput('Dot Minimum', 'dotMin', 0, 100)
+        utils.createNumberInput('Dot Growth', 'dotGrowth', 0, 100)
         utils.createNumberInput('Sensitivity', 'sensitivity', 0, 10);
         utils.createNumberInput('Rotation Speed', 'rotationSpeed', -20, 20)
 
@@ -27728,9 +27728,9 @@ function processResponse(response) {
 			identifyFunction = setTimeout(() => updateSong(), delay);
 		}
 	} else {
+		fadeOut('#current-song')
 		if (autoMode) {
 			delay = 60000
-			fadeOut('#current-song')
 			console.log('Not found, setting detection delay to ' + delay + 'ms');
 			identifyFunction = setTimeout(() => updateSong(), delay);
 		}
