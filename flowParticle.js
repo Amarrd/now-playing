@@ -1,6 +1,3 @@
-const WAVELENGTH = 50; // Pixels along the line for one wobble
-const FEWEST_POINTS = 14; // In each wobble, to keep it smooth. Fast lines have their points further apart, so get longer wobbles
-
 class FlowParticle {
 
     constructor(effect) {
@@ -13,7 +10,6 @@ class FlowParticle {
         this.history = [{ x: this.x, y: this.y, bass: 0 }];
         this.maxLength = Math.floor(Math.random() * 70 + 50);
         this.angle = 0;
-        this.wobblePosition = Math.random();
         this.timer = this.maxLength;
         this.hue = this.effect.options.hue;
         this.colours;
@@ -120,8 +116,7 @@ class FlowParticle {
             this.x += this.speedX * (volume * randomSpeed + 0.5)
             this.y += this.speedY * (volume * randomSpeed + 0.5)
 
-            const side = this.wobble(bass);
-            this.history.push({ x: this.x - this.speedY * side, y: this.y + this.speedX * side, bass: bass.level });
+            this.history.push({ x: this.x, y: this.y, bass });
 
             if (this.history.length > this.maxLength) {
                 this.history.shift();
@@ -136,16 +131,6 @@ class FlowParticle {
 
     }
 
-    // How far to the side of its path to draw the tip. Only what's drawn moves: the particle keeps to its path,
-    // so the line carries on where it would have gone when the bass stops
-    wobble(bass) {
-        const last = this.lastDrawn || this;
-        const distance = Math.hypot(this.x - last.x, this.y - last.y);
-        this.lastDrawn = { x: this.x, y: this.y };
-        this.wobblePosition += Math.min(distance / WAVELENGTH, 1 / FEWEST_POINTS);
-        return Math.sin(this.wobblePosition * 2 * Math.PI) * bass.wobble;
-    }
-
     reset(volume, options) {
         this.x = Math.floor(Math.random() * this.effect.width);
         this.y = Math.floor(Math.random() * this.effect.height);
@@ -153,8 +138,6 @@ class FlowParticle {
         this.colours = [`hsl( ${this.hue}, 100%, 30%, 0.9)`, `hsl( ${this.hue},100%,40%, 0.9)`, `hsl( ${this.hue},100%, 50%, 0.9)`];
         this.colour = this.colours[Math.floor(Math.random() * this.colours.length)]
         this.history = [{ x: this.x, y: this.y, bass: 0 }];
-        this.lastDrawn = null;
-        this.wobblePosition = Math.random(); // So that neighbouring lines don't all move together
         this.timer = this.maxLength;
         this.lineWidth = options.lineWidth;
     }

@@ -454,7 +454,7 @@ body {
 
 /* A fixed height, so the panel doesn't change size between tabs */
 .panel-body {
-    flex: 0 1 280px;
+    flex: 0 1 320px;
     min-height: 56px;
     overflow-y: auto;
 }

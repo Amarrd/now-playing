@@ -40,11 +40,10 @@ class FlowEffect {
         this.counter += 0.01;
     }
 
-    // bass: its level now, from 0 to 1, and what it does to a line:
-    // swell is how many line widths the loudest bass adds, and wobble how many pixels to each side the tip is moving now
-    render(context, volume, bass = { level: 0, swell: 0, wobble: 0 }) {
+    // bass: how loud it is now, 0 to 1. swell: how many line widths the loudest bass adds
+    render(context, volume, bass = 0, swell = 0) {
         this.particles.forEach(particle => {
-            particle.draw(context, bass.swell);
+            particle.draw(context, swell);
             particle.updateParticle(volume, this.options, bass);
         })
     }

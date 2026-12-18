@@ -1,5 +1,5 @@
 // Overlay comparing the bass in the music with the signals from bassLevel.js: the level, which Flow Field uses for
-// Bass thickness and Bass wobble, and hits, which nothing uses at the moment.
+// Bass thickness and Bass curve, and hits, which nothing uses at the moment.
 // Toggled with B. It only listens: nothing here affects the visualisers.
 
 const HISTORY_SECONDS = 4;
