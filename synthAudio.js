@@ -4,12 +4,20 @@
 // 120 BPM loop over 4 bars: kick on every beat, snare on 2 and 4, hi-hats on off-beats,
 // a bassline and a chord stab per bar, so the visualisers get lows, mids and highs.
 // It is silent: the sound goes only to the visualisers, not to the speakers.
+//
+// With &sweep it fades down and back up to imitate changing the amp volume. That one is audible,
+// and shows its current level on screen.
+
+const normaliser = require('./normaliser');
 
 const BPM = 120;
 const STEPS_PER_BEAT = 4; // 16th notes
 const STEP_SECONDS = 60 / BPM / STEPS_PER_BEAT;
 const LOOKAHEAD_SECONDS = 0.1;
 const SCHEDULE_EVERY_MS = 25;
+const SWEEP_SECONDS = 60; // Full volume to quiet and back
+const SWEEP_DB = -30;
+const SPEAKER_GAIN = 0.4; // Keeps the sweep from being too loud to listen to
 
 // One bar = 16 steps. 'x' plays on that step.
 const PATTERNS = {
@@ -104,15 +112,51 @@ function playStep(ctx, output, noise, step, time) {
     }
 }
 
-function startBeat() {
+// Where the volume should be at a given time: full, down to SWEEP_DB halfway through, and back
+function sweepAt(seconds) {
+    const position = (seconds % SWEEP_SECONDS) / SWEEP_SECONDS;
+    const depth = 1 - Math.abs(position * 2 - 1);
+    return { db: SWEEP_DB * depth, fallingNow: position < 0.5 };
+}
+
+function createReadout() {
+    const readout = document.createElement('div');
+    readout.className = 'sweepReadout';
+    document.body.appendChild(readout);
+    return readout;
+}
+
+function connectSpeakers(ctx, output) {
+    const speakers = ctx.createGain();
+    speakers.gain.value = SPEAKER_GAIN;
+    output.connect(speakers);
+    speakers.connect(ctx.destination);
+}
+
+function updateSweep(ctx, output, readout) {
+    const { db, fallingNow } = sweepAt(ctx.currentTime);
+    output.gain.setTargetAtTime(Math.pow(10, db / 20), ctx.currentTime, 0.05);
+    readout.textContent = `Beat volume ${Math.round(db)} dB ${fallingNow ? '↓' : '↑'}   Normalising ${normaliser.isEnabled() ? 'on' : 'off'}`;
+}
+
+function startBeat(sweep) {
     const ctx = new AudioContext();
-    const output = ctx.createMediaStreamDestination();
+    const destination = ctx.createMediaStreamDestination();
+    const output = ctx.createGain();
+    output.connect(destination);
+    const readout = sweep ? createReadout() : null;
+    if (sweep) {
+        connectSpeakers(ctx, output);
+    }
     const noise = createNoiseBuffer(ctx);
     let step = 0;
     let nextStepTime = ctx.currentTime + 0.05;
 
     // Schedule slightly ahead of time so timing doesn't depend on setInterval accuracy
     setInterval(() => {
+        if (sweep) {
+            updateSweep(ctx, output, readout);
+        }
         while (nextStepTime < ctx.currentTime + LOOKAHEAD_SECONDS) {
             playStep(ctx, output, noise, step, nextStepTime);
             nextStepTime += STEP_SECONDS;
@@ -120,19 +164,19 @@ function startBeat() {
         }
     }, SCHEDULE_EVERY_MS);
 
-    return output.stream;
+    return destination.stream;
 }
 
 // Resolves with a MediaStream of the beat, like getUserMedia does with the microphone.
 // Browsers only allow audio to start after a click or key press, so the beat
 // (and the visualisers' reaction to it) begins on the first one.
-function synthStream() {
+function synthStream(sweep) {
     return new Promise(resolve => {
         function start() {
             document.removeEventListener('pointerdown', start);
             document.removeEventListener('keydown', start);
             console.log('Using generated beat in place of the microphone');
-            resolve(startBeat());
+            resolve(startBeat(sweep));
         }
         document.addEventListener('pointerdown', start);
         document.addEventListener('keydown', start);

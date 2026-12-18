@@ -1,3 +1,5 @@
+const { Normaliser } = require('./normaliser');
+
 class Microphone {
     constructor(audioPromise) {
         this.initialised = false;
@@ -8,13 +10,19 @@ class Microphone {
             this.analyser.fftSize = 2048;
             const bufferLength = this.analyser.frequencyBinCount;
             this.dataArray = new Uint8Array(bufferLength);
-            this.microphone.connect(this.analyser);
+            this.normaliser = new Normaliser(this.audioContext, this.microphone);
+            this.normaliser.output.connect(this.analyser);
             this.initialised = true;
             this.lastVolume = 0;
         }.bind(this)).catch(error => {
             console.error('Error accessing microphone:', error);
             alert(error);
         });
+    }
+
+    // Call once per frame, before reading the volume or samples
+    update() {
+        this.normaliser.update();
     }
 
     getVolume() {

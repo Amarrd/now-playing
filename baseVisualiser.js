@@ -45,6 +45,7 @@ class BaseVisualiser {
             return;
         }
         if (this.microphone.initialised) {
+            this.microphone.update();
             this.draw();
         }
         requestAnimationFrame(() => this.animate());

@@ -5,14 +5,15 @@ const CircleVisualiser = require('./circleVisualiser')
 const utils = require('./utils');
 const synthAudio = require('./synthAudio');
 const levelMeter = require('./levelMeter');
+const normaliser = require('./normaliser');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
 
 var autoMode = false;
-// ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js)
+// ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js). Add &sweep to turn it slowly down and up
 var audioPromise = new URLSearchParams(location.search).get('audio') === 'synth'
-	? synthAudio.synthStream()
+	? synthAudio.synthStream(new URLSearchParams(location.search).has('sweep'))
 	: navigator.mediaDevices.getUserMedia({
 		// The browser's voice processing is made for calls: it strips parts of music and changes the level
 		audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } }
@@ -216,8 +217,13 @@ document.onkeyup = function (e) {
 		fade('#current-song');
 	}
 	// Not while typing, e.g. in the credentials dialog
-	if (e.key.toLowerCase() === 'l' && !e.target.matches('input')) {
-		levelMeter.toggle(audioPromise);
+	if (!e.target.matches('input')) {
+		if (e.key.toLowerCase() === 'l') {
+			levelMeter.toggle(audioPromise);
+		}
+		if (e.key.toLowerCase() === 'n') {
+			utils.createErrorSnackBar('Volume normalising ' + (normaliser.toggle() ? 'on' : 'off'));
+		}
 	}
 	if (e.shiftKey && e.key === 'S') {
 		var blob = new Blob([JSON.stringify(currentVisualiser.profiles)], { type: 'application/json' });
