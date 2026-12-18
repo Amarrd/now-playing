@@ -18,7 +18,7 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | | LT / RT | | Switch profile |
 | S | X | Show or hide song details | Same |
 | | Y | Identify the song | Same |
-| | Share | Save the profile | Same |
+| | Click the right stick | | Save the profile |
 | F | View | Fullscreen on or off | Same |
 | Shift+S | | Download the profiles as a file | Same |
 

@@ -2,13 +2,12 @@
 // so this checks it every frame and works out what changed.
 
 // Positions in the browser's "standard" layout, which Xbox controllers use.
-// 16, the Xbox button, is left out because Windows uses it
+// Left out: 16, the Xbox button, because Windows uses it, and Share, which doesn't reach Chrome on Windows
 const BUTTONS = {
     a: 0, b: 1, x: 2, y: 3,
     leftBumper: 4, rightBumper: 5, leftTrigger: 6, rightTrigger: 7,
-    view: 8, menu: 9,
+    view: 8, menu: 9, rightStickClick: 11,
     up: 12, down: 13, left: 14, right: 15,
-    share: 17, // Not part of the standard layout: only on newer Xbox controllers, and not every system passes it on
 };
 const PRESS_LEVEL = 0.5; // How far a trigger or stick has to move to count as pressed...
 const RELEASE_LEVEL = 0.35; // ...and come back to be let go. The gap stops it flickering between the two

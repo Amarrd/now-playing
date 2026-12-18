@@ -350,7 +350,7 @@ const keyActions = {
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
 	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
-	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', share: 'save',
+	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', rightStickClick: 'save',
 };
 
 const always = {
@@ -358,7 +358,6 @@ const always = {
 	songDetails: () => fade('#current-song'),
 	identify: () => updateSong(),
 	fullscreen: toggleFullscreen,
-	save: () => utils.saveProfile(currentVisualiser),
 };
 const whenClosed = {
 	...always,
@@ -380,6 +379,7 @@ const whenOpen = {
 	next: () => panel.nextTab(1),
 	previousProfile: () => nextProfile(-1),
 	nextProfile: () => nextProfile(1),
+	save: () => utils.saveProfile(currentVisualiser),
 };
 const whenDialogOpen = {
 	back: () => document.querySelector('#closeColour, #cancelCredentials').click(),
