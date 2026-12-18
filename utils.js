@@ -55,6 +55,15 @@ function saveProfile(visualiser) {
   showToast('Profile ' + profileNumber(visualiser) + ' saved');
 }
 
+// As it's stored, or null if it hasn't been saved
+function savedProfile(visualiser) {
+  return localStorage.getItem(profileStorageKey(visualiser));
+}
+
+function restoreSavedProfile(visualiser, saved) {
+  localStorage.setItem(profileStorageKey(visualiser), saved);
+}
+
 function resetProfile(visualiser) {
   visualiser.profiles[visualiser.profileIndex] = structuredClone(visualiser.defaultProfiles[visualiser.profileIndex]);
   localStorage.removeItem(profileStorageKey(visualiser));
@@ -84,4 +93,4 @@ function showTitle(text) {
   show('snackbarTop', text, 4000);
 }
 
-module.exports = { map, profileNumber, loadProfiles, hasUnsavedChanges, updateTheme, saveProfile, resetProfile, showToast, showTitle }
+module.exports = { map, profileNumber, loadProfiles, hasUnsavedChanges, updateTheme, savedProfile, restoreSavedProfile, saveProfile, resetProfile, showToast, showTitle }

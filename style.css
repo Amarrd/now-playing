@@ -641,37 +641,21 @@ body {
     background-color: var(--focus-bg);
 }
 
-/* Above everything, including dialogs */
+/* Above everything, including dialogs. Matches the panel */
 .updatePrompt {
     position: fixed;
     top: 40px;
     left: 50%;
     transform: translateX(-50%);
-    padding: 20px;
-    border: 1px solid var(--focus-ring);
+    padding: 14px 20px;
     border-radius: 16px;
-    background-color: rgba(10, 10, 20, 0.95);
+    background-color: var(--panel-bg);
+    backdrop-filter: blur(12px);
     color: var(--text);
-    font-size: 20px;
-    text-align: center;
-    z-index: 4;
-}
-
-.updatePrompt-title {
-    font-size: 24px;
-    font-weight: bold;
-}
-
-.updatePrompt-buttons {
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 16px;
-}
-
-.updatePrompt button {
-    border: 1px solid var(--panel-border);
+    font-size: 16px;
+    white-space: nowrap;
     cursor: pointer;
+    z-index: 4;
 }
 
 .bassMonitor {

@@ -1,6 +1,10 @@
 const Microphone = require('./microphone');
 const utils = require('./utils');
 
+const SAME_CHANGE_MS = 1000; // Changes to one setting closer together than this are undone as one, e.g. dragging a slider
+const MOST_UNDO_STEPS = 50;
+const RESET = 'reset';
+
 // Shared setup, frame loop and teardown for every visualiser.
 // Subclasses must provide a static title, draw() and getProfileHue(), and call start() at the end of their constructor.
 // Most will also list their settings, which become controls in the panel (see panel.js).
@@ -12,6 +16,8 @@ class BaseVisualiser {
         this.defaultProfiles = defaultProfiles.map(profile => ({ ...this.settingDefaults(), ...structuredClone(profile) }));
         this.profiles = utils.loadProfiles(this);
         this.profileIndex = Number(localStorage.getItem(`${this.name}-profileIndex`)) || 0;
+
+        this.undoSteps = this.profiles.map(() => []); // Separate for each profile, oldest first
 
         this.canvas = document.querySelector('#myCanvas');
         this.ctx = this.canvas.getContext('2d');
@@ -48,11 +54,53 @@ class BaseVisualiser {
             settings: this.settings,
             get: key => this.profile[key],
             set: (key, value) => {
+                this.rememberForUndo(key);
                 this.profile[key] = value;
                 this.updateControls();
                 utils.updateTheme(this);
             },
         };
+    }
+
+    // Call before changing the profile, with the key of the setting. Keeps a copy to go back to
+    rememberForUndo(key) {
+        const steps = this.undoSteps[this.profileIndex];
+        const last = steps.at(-1);
+        const now = performance.now();
+        if (last && last.key === key && now - last.time < SAME_CHANGE_MS) {
+            last.time = now;
+            return;
+        }
+        steps.push({ key, time: now, profile: structuredClone(this.profile), saved: utils.savedProfile(this) });
+        if (steps.length > MOST_UNDO_STEPS) {
+            steps.shift();
+        }
+    }
+
+    // Puts back the copy from before the last change. Returns the key of what was undone, or null if there's nothing left
+    undo() {
+        const step = this.undoSteps[this.profileIndex].pop();
+        if (!step) {
+            return null;
+        }
+        // Resetting deletes the saved copy, so that needs to come back too
+        const restoreSaved = step.key === RESET && step.saved !== null;
+        // Skip steps where nothing changed in the end, such as opening the gradient dialog and closing it again
+        if (!restoreSaved && JSON.stringify(step.profile) === JSON.stringify(this.profile)) {
+            return this.undo();
+        }
+        if (restoreSaved) {
+            utils.restoreSavedProfile(this, step.saved);
+        }
+        this.profiles[this.profileIndex] = step.profile;
+        this.updateControls();
+        utils.updateTheme(this);
+        return step.key;
+    }
+
+    resetProfile() {
+        this.rememberForUndo(RESET);
+        utils.resetProfile(this);
     }
 
     selectProfile(index) {

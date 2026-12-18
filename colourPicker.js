@@ -3,6 +3,7 @@ const iro = require('@jaames/iro');
 const utils = require('./utils');
 
 function createColourGradientPicker(visualiser) {
+    visualiser.rememberForUndo('gradient'); // Everything done in the dialog is undone in one go
     let blockingDiv = document.createElement('div');
     let prompt = document.createElement('div');
     let buttons = document.createElement('div');

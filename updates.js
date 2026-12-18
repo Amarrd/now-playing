@@ -4,7 +4,7 @@
 const CHECK_EVERY_MS = 60 * 1000;
 
 let prompt = null; // Set while it's showing
-let warningTimer;
+let textTimer;
 let offered = null; // The last version offered, so dismissing it stops it coming back
 
 function runningVersion() {
@@ -25,34 +25,19 @@ async function check(hasUnsavedChanges) {
 	}
 }
 
-function addButton(text, onClick) {
-	const button = document.createElement('button');
-	button.type = 'button';
-	button.tabIndex = -1;
-	button.textContent = text;
-	button.addEventListener('click', onClick);
-	prompt.querySelector('.updatePrompt-buttons').appendChild(button);
-}
-
 function show(hasUnsavedChanges) {
 	dismiss(); // In case an earlier version is still being offered
 	prompt = document.createElement('div');
 	prompt.className = 'updatePrompt';
-	prompt.innerHTML = `
-		<div class="updatePrompt-title">New version ready</div>
-		<div class="updatePrompt-warning">Unsaved changes to your profiles will be lost</div>
-		<div class="updatePrompt-buttons"></div>`;
-	addButton('Refresh (A)', refresh);
-	addButton('Dismiss (B)', dismiss);
-	// Keeps the browser's focus off the buttons, or Enter would press them as well
-	prompt.addEventListener('mousedown', event => event.preventDefault());
+	prompt.addEventListener('click', refresh); // A and B, or Enter and Escape, are handled in script.js
 	document.body.appendChild(prompt);
 
 	// Kept up to date, as changes can be made or saved while it's showing
-	const warning = prompt.querySelector('.updatePrompt-warning');
-	const updateWarning = () => { warning.hidden = !hasUnsavedChanges(); };
-	updateWarning();
-	warningTimer = setInterval(updateWarning, 500);
+	const updateText = () => {
+		prompt.textContent = 'New version ready, refresh?' + (hasUnsavedChanges() ? ' Unsaved changes will be lost' : '');
+	};
+	updateText();
+	textTimer = setInterval(updateText, 500);
 }
 
 function isShowing() {
@@ -64,7 +49,7 @@ function refresh() {
 }
 
 function dismiss() {
-	clearInterval(warningTimer);
+	clearInterval(textTimer);
 	prompt?.remove();
 	prompt = null;
 }

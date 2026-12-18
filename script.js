@@ -63,7 +63,7 @@ function profilePicker(visualiser) {
 				key: 'profileActions', type: 'buttons',
 				buttons: [
 					{ label: 'Save', run: () => utils.saveProfile(visualiser) },
-					{ label: 'Reset', run: () => { utils.resetProfile(visualiser); panel.refresh(); } },
+					{ label: 'Reset', run: resetProfile },
 				],
 			},
 		],
@@ -156,6 +156,22 @@ function selectProfile(index) {
 // The next one along in either direction, going round at the ends
 function step(index, direction, length) {
 	return (index + direction + length) % length;
+}
+
+function resetProfile() {
+	currentVisualiser.resetProfile();
+	panel.refresh();
+}
+
+function undo() {
+	const key = currentVisualiser.undo();
+	panel.refresh();
+	if (key === null) {
+		utils.showToast('Nothing to undo');
+		return;
+	}
+	const setting = currentVisualiser.settings.find(setting => setting.key === key);
+	utils.showToast('Undone: ' + (setting ? setting.label : key));
 }
 
 function nextVisualiser(direction) {
@@ -351,7 +367,7 @@ const keyActions = {
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
 	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
-	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', rightStickClick: 'save',
+	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', leftStickClick: 'undo', rightStickClick: 'save',
 };
 
 const always = {
@@ -381,6 +397,7 @@ const whenOpen = {
 	previousProfile: () => nextProfile(-1),
 	nextProfile: () => nextProfile(1),
 	save: () => utils.saveProfile(currentVisualiser),
+	undo,
 };
 const whenDialogOpen = {
 	back: () => document.querySelector('#closeColour, #cancelCredentials').click(),
@@ -430,6 +447,11 @@ function showCursor(visible) {
 
 function keyPressed(event) {
 	const typing = event.target.matches('input') && event.key !== 'Escape';
+	if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+		event.preventDefault();
+		perform('undo', event.repeat);
+		return;
+	}
 	if (typing || event.ctrlKey || event.metaKey || event.altKey) {
 		return;
 	}
