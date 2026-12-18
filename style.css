@@ -15,6 +15,17 @@
     box-sizing: border-box;
 }
 
+/* All labels are lower case. Delete this and the next rule to go back to how they're written in the code.
+   Buttons and placeholders are listed because they don't take it from the body */
+body, button, input::placeholder {
+    text-transform: lowercase;
+}
+
+/* Except the visualiser's name, song details, and the level meter and sweep readout, which show dB */
+.panel-header, #snackbarTop, div.currentSong, .levelMeter, .sweepReadout {
+    text-transform: none;
+}
+
 /* !important because buttons and sliders set their own cursor */
 .cursor-hidden, .cursor-hidden * {
     cursor: none !important;
