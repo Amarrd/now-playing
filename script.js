@@ -73,7 +73,7 @@ function profilePicker(visualiser) {
 }
 
 // Settings that stay the same whichever visualiser is showing
-const appValues = { autoIdentify: true, transition: 1 }; // transition is in minutes
+const appValues = { autoIdentify: true, transition: 1, brightness: Number(localStorage.getItem('brightness')) || 100 }; // transition is in minutes
 const appSettings = {
 	settings: [
 		{ key: 'credentials', label: 'Enter ACR credentials', type: 'action', tab: 'Song', visible: () => acrCloud.credentialsRequired(), run: enterCredentials },
@@ -83,6 +83,8 @@ const appSettings = {
 			key: 'transition', label: 'Change profile', type: 'notches', tab: 'General', stops: [0, 0.5, 1, 2, 5],
 			format: minutes => minutes === 0 ? 'Off' : `${minutes} min`,
 		},
+		// Stops short of 0, which would look like the app had stopped working
+		{ key: 'brightness', label: 'Brightness', type: 'slider', tab: 'General', min: 10, max: 100, step: 5, format: percent => `${percent}%` },
 		{ key: 'fullscreen', label: 'Fullscreen on / off', type: 'action', tab: 'General', run: toggleFullscreen },
 	],
 	get: key => appValues[key],
@@ -96,8 +98,19 @@ const appSettings = {
 		if (key === 'transition') {
 			restartTransition();
 		}
+		if (key === 'brightness') {
+			localStorage.setItem('brightness', value);
+			applyBrightness();
+		}
 	},
 };
+
+// For evening viewing. Scales red, green and blue equally, so the colours keep their hue (see --dimmer in style.css)
+function applyBrightness() {
+	const { brightness } = appValues;
+	// No filter at all at full brightness, so there's nothing extra to draw
+	document.documentElement.style.setProperty('--dimmer', brightness < 100 ? `brightness(${brightness}%)` : 'none');
+}
 
 function toggleFullscreen() {
 	if (document.fullscreenElement) {
@@ -524,6 +537,7 @@ window.addEventListener('load', () => {
 	});
 	window.addEventListener('gamepaddisconnected', () => showCursor(true));
 	showCursor(true); // Starts the idle timer
+	applyBrightness();
 	startVisualiser();
 	startAutoIdentify();
 	updates.start(() => utils.hasUnsavedChanges(currentVisualiser));

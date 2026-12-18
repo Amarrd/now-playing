@@ -38,6 +38,11 @@ canvas {
     bottom: 0
 }
 
+/* The brightness setting. Leaves out the panel and messages, so they can still be read */
+#myCanvas, #current-song, #snackbarTop, #mic-icon {
+    filter: var(--dimmer, none);
+}
+
 div.credentialsPrompt {
     border: 1px solid var(--panel-border);
     border-radius: 16px;
