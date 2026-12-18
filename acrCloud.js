@@ -2,6 +2,7 @@ const options = require('./acrConfig.json');
 const utils = require('./utils');
 
 const clearLocal = false;
+const NOT_FOUND = 1001; // Status code when the lookup worked, but nothing matched
 const LIMIT_REACHED = 3003; // Status code when the account has used up its lookups
 
 function credentialsRequired() {
@@ -96,6 +97,24 @@ function submitCredentials(onSaved) {
 	});
 }
 
+// The allowance seems to be daily. When it resets isn't documented, so this goes by the date in UTC, which ACRCloud's timestamps use
+function today() {
+	return new Date().toISOString().slice(0, 10);
+}
+
+// Saved, so that reopening the app doesn't forget it
+function rememberLimitReached() {
+	localStorage.setItem('lookupLimitReached', today());
+}
+
+function forgetLimitReached() {
+	localStorage.removeItem('lookupLimitReached');
+}
+
+function limitReachedToday() {
+	return localStorage.getItem('lookupLimitReached') === today();
+}
+
 async function identify(data, cb) {
 	try {
 		const accessKey = localStorage.getItem('accessKey');
@@ -145,4 +164,4 @@ async function sign(signString, accessSecret) {
 	return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
-module.exports = { LIMIT_REACHED, identify, credentialsRequired, createCredentialsDialogue }
+module.exports = { LIMIT_REACHED, NOT_FOUND, rememberLimitReached, forgetLimitReached, limitReachedToday, identify, credentialsRequired, createCredentialsDialogue }

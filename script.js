@@ -92,6 +92,9 @@ const appSettings = {
 		appValues[key] = value;
 		if (key === 'autoIdentify') {
 			misses = 0;
+			if (value) {
+				acrCloud.forgetLimitReached(); // So turning it off and on again tries again sooner
+			}
 			clearTimeout(identifyFunction); // Or turning it off would still leave one more lookup to come
 			startAutoIdentify();
 		}
@@ -126,6 +129,7 @@ function toggleFullscreen() {
 
 function enterCredentials() {
 	acrCloud.createCredentialsDialogue(() => {
+		acrCloud.forgetLimitReached(); // Might be a different account
 		panel.refresh();
 		startAutoIdentify();
 	});
@@ -139,16 +143,21 @@ function startAutoIdentify() {
 	}
 }
 
-const SILENCE_CHECK_MS = 5000;
+const CHECK_AGAIN_MS = 5000;
 
-// Waits for some music before looking it up, so that silence doesn't use up the ACRCloud allowance
+// Waits for some music before looking it up, so that silence doesn't use up the ACRCloud allowance.
+// Once the allowance has gone, waits for the next day, which also works if the app is left open overnight
 function identifyWhenPlaying() {
+	if (acrCloud.limitReachedToday()) {
+		identifyFunction = setTimeout(identifyWhenPlaying, CHECK_AGAIN_MS);
+		return;
+	}
 	const { initialised, normaliser } = currentVisualiser.microphone;
 	if (initialised && !normaliser.silent) {
 		updateSong();
 	} else {
 		misses = 0; // Whatever comes next is probably different music
-		identifyFunction = setTimeout(identifyWhenPlaying, SILENCE_CHECK_MS);
+		identifyFunction = setTimeout(identifyWhenPlaying, CHECK_AGAIN_MS);
 	}
 }
 
@@ -302,6 +311,9 @@ function processResponse(response) {
 	var currentSong = document.getElementById('current-song');
 	var albumYear = document.querySelector('#albumYear');
 	var delay;
+	if (jsonObject.status.code === 0 || jsonObject.status.code === acrCloud.NOT_FOUND) {
+		acrCloud.forgetLimitReached(); // Identify song still works by hand, so this is how we know there's some allowance again
+	}
 	if (jsonObject.status.code === 0) {
 		misses = 0;
 		let details = getDetails(jsonObject);
@@ -341,12 +353,16 @@ function songNotIdentified(reason) {
 	}
 }
 
+const LIMIT_MESSAGE = 'Song lookup limit reached: auto identify is paused until tomorrow';
+
 function lookupLimitReached() {
 	fadeOut('#current-song')
-	appValues.autoIdentify = false;
+	acrCloud.rememberLimitReached();
 	clearTimeout(identifyFunction);
-	panel.refresh();
-	utils.showToast('Song lookup limit reached: auto identify is off');
+	if (appValues.autoIdentify) {
+		identifyWhenPlaying();
+	}
+	utils.showToast(LIMIT_MESSAGE);
 }
 
 function getDetails(jsonObject) {
@@ -548,5 +564,5 @@ window.addEventListener('load', () => {
 	startVisualiser();
 	startAutoIdentify();
 	updates.start(() => utils.hasUnsavedChanges(currentVisualiser));
-	utils.showToast('Click or press M for controls');
+	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');
 });

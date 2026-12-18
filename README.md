@@ -4,7 +4,7 @@ A visualiser that adds profiles and control functionality to a range of JS canva
 
 Click the visuals or press 'M' to open the controls. From there you can switch visualiser, pick one of its profiles, and edit, save or reset it. If a song has been detected, details can be toggled by pressing 'S'.
 
-The profile changes every minute, except while the controls are open. Songs are identified automatically once ACRCloud credentials have been entered, but not while it's silent. After a miss it waits 1 minute before trying again, then 2, 4 and so on up to 10, as ACRCloud's free plan only allows 100 lookups. If the limit is reached it turns itself off. Both can be changed in the controls, and go back to these defaults when the page is reloaded.
+The profile changes every minute, except while the controls are open. Songs are identified automatically once ACRCloud credentials have been entered, but not while it's silent. After a miss it waits 1 minute before trying again, then 2, 4 and so on up to 10, as ACRCloud's free plan only allows 100 lookups. If the limit is reached it pauses until the next day (midnight UTC), even if the app is reopened; turning auto identify off and on again tries sooner. Both can be changed in the controls, and go back to these defaults when the page is reloaded.
 
 An Xbox controller works too. Press one of its buttons with the page open for the browser to find it. The mouse cursor is hidden while you use it, or after a few seconds without moving the mouse.
 
