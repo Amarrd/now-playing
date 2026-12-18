@@ -2,7 +2,8 @@ const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
 
 const BIGGEST_SWELL = 12; // How many line widths the loudest bass adds, with Bass thickness at 100
-const BIGGEST_KINK = 2; // Added to the bend by a full bass hit, with Bass kink at 100
+const BIGGEST_WOBBLE = 30; // How many pixels to each side the loudest bass moves the tip, with Bass wobble at 100
+const WOBBLE_EASE_SECONDS = 0.08; // Starts and ends each wobble gently, so that it's a wave and not a zigzag
 
 class FlowVisualiser extends BaseVisualiser {
     static title = 'Flow Field';
@@ -10,6 +11,7 @@ class FlowVisualiser extends BaseVisualiser {
     constructor(audioPromise) {
         super(require("./flowDefaultProfiles.json"), audioPromise);
         this.maxV = 0;
+        this.wobbleLevel = 0;
         this.effect = new Effect.FlowEffect(this.canvas, this.profile);
         this.effect.render(this.ctx, 1);
         this.start();
@@ -25,10 +27,14 @@ class FlowVisualiser extends BaseVisualiser {
         this.ctx.lineJoin = "round";
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         let normVolume = this.getNormalisedVolume(this.microphone);
-        // On top of the normal bend, and separate from Curve so that gently curved profiles can use it too
-        const kink = this.microphone.signals.bands.low.hit * this.profile.bassKink / 100 * BIGGEST_KINK;
-        this.effect.updateEffect(normVolume, this.profile, kink);
-        this.effect.render(this.ctx, normVolume, this.microphone.bass.level, this.profile.bassThickness / 100 * BIGGEST_SWELL);
+        this.effect.updateEffect(normVolume, this.profile);
+        const { bass, elapsed } = this.microphone;
+        this.wobbleLevel += (bass.level - this.wobbleLevel) * (1 - Math.exp(-elapsed / WOBBLE_EASE_SECONDS));
+        this.effect.render(this.ctx, normVolume, {
+            level: bass.level,
+            swell: this.profile.bassThickness / 100 * BIGGEST_SWELL,
+            wobble: this.wobbleLevel * this.profile.bassWobble / 100 * BIGGEST_WOBBLE,
+        });
     }
 
     getNormalisedVolume(microphone) {
@@ -64,7 +70,7 @@ class FlowVisualiser extends BaseVisualiser {
             },
             { key: 'xAdjustment', label: 'Horizontal scroll', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 0 },
             { key: 'yAdjustment', label: 'Vertical scroll', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 0 },
-            { key: 'bassKink', label: 'Bass kink', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'bassWobble', label: 'Bass wobble', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'volume', label: 'Sensitivity', type: 'slider', tab: 'Motion', min: 1, max: 200, default: 80 },
             { key: 'hue', label: 'Hue', type: 'hue', tab: 'Colour', default: 180 },
             { key: 'hueShift', label: 'Hue shift', type: 'slider', tab: 'Colour', min: -360, max: 360, step: 5, default: 40 },

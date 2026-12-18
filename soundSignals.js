@@ -1,5 +1,5 @@
 // Splits the sound into low, mid and high bands, with two signals for each. For adding effects on top of
-// a visualiser's main response to the music, such as Flow Field's bass kink. As a replacement for the main
+// a visualiser's main response to the music. For bass, bassLevel.js is more accurate. As a replacement for the main
 // response they didn't work well: see the README.
 //   intensity: how full the band is, changing over several seconds
 //   hit: how much louder it has just got, compared with what's usual at the moment, fading quickly

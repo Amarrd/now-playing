@@ -24,7 +24,7 @@ class FlowEffect {
         this.updateEffect(0, this.options);
     }
 
-    updateEffect(volume, options, kink = 0) {
+    updateEffect(volume, options) {
         this.options = options;
         this.rows = Math.floor(this.height / this.cellSize);
         this.cols = Math.floor(this.width / this.cellSize);
@@ -33,17 +33,18 @@ class FlowEffect {
             for (let x = 0; x < this.cols; x++) {
                 let adjustedZoom = this.options.zoom / 100
                 let angle = (Math.cos((x + this.counter * -this.options.xAdjustment) * adjustedZoom)
-                    + Math.sin((y + this.counter * this.options.yAdjustment) * adjustedZoom)) * (volume * this.options.curve / 100 + kink);
+                    + Math.sin((y + this.counter * this.options.yAdjustment) * adjustedZoom)) * (volume * this.options.curve / 100);
                 this.flowField.push(angle);
             }
         }
         this.counter += 0.01;
     }
 
-    // bass: how loud it is now, 0 to 1. swell: how many line widths the loudest bass adds
-    render(context, volume, bass = 0, swell = 0) {
+    // bass: its level now, from 0 to 1, and what it does to a line:
+    // swell is how many line widths the loudest bass adds, and wobble how many pixels to each side the tip is moving now
+    render(context, volume, bass = { level: 0, swell: 0, wobble: 0 }) {
         this.particles.forEach(particle => {
-            particle.draw(context, swell);
+            particle.draw(context, bass.swell);
             particle.updateParticle(volume, this.options, bass);
         })
     }

@@ -27,7 +27,7 @@ An access key & access secret will be required to use the identification functio
 
 Press 'L' to show or hide an input level meter, for setting the gain of whatever feeds the audio input.
 
-Press 'B' to show or hide a bass monitor, comparing the bass in the music with the signals behind Flow Field's Bass thickness and Bass kink.
+Press 'B' to show or hide a bass monitor, comparing the bass in the music with the level that Flow Field's Bass thickness and Bass wobble follow, and when it thinks new notes start.
 
 Press 'N' to turn volume normalising on or off (on by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
 
@@ -55,7 +55,7 @@ To develop without music playing, add `?audio=synth` to the URL (e.g. http://127
 
 ## Sound lab
 
-`lab.html` (http://127.0.0.1:8000/lab.html) shows what the visualisers hear and what they do with it, live, from a test beat, a music file or the audio input. It's for comparing ways of reacting to the music before changing a visualiser. The band signals it shows come from `soundSignals.js`, and any visualiser can read them, e.g. `this.microphone.signals.bands.low.hit`. They're for adding effects on top: replacing the visualisers' main response with them was tried and taken out, as sharing hits across a whole band lost the ripples that come from each dot following its own slice of sound. It runs the app's own audio code, but has its own copy of the Circles size and colour steps (`updateDot` in `lab.js`), so keep that in step with `circleVisualiser.js`.
+`lab.html` (http://127.0.0.1:8000/lab.html) shows what the visualisers hear and what they do with it, live, from a test beat, a music file or the audio input. It's for comparing ways of reacting to the music before changing a visualiser. The band signals it shows come from `soundSignals.js`, and any visualiser can read them, e.g. `this.microphone.signals.bands.mid.hit`. They're for adding effects on top: replacing the visualisers' main response with them was tried and taken out, as sharing hits across a whole band lost the ripples that come from each dot following its own slice of sound. It runs the app's own audio code, but has its own copy of the Circles size and colour steps (`updateDot` in `lab.js`), so keep that in step with `circleVisualiser.js`.
 
 Each deploy is stamped with its commit id. The deployed app checks for a newer one every minute and offers to refresh: A, Enter or a click to do it, B or Escape to dismiss. See `updates.js`.
 

@@ -1,12 +1,12 @@
-// Overlay comparing the bass in the music with the two signals Flow Field uses: the level for Bass thickness,
-// and hits for Bass kink.
+// Overlay comparing the bass in the music with the signals from bassLevel.js: the level, which Flow Field uses for
+// Bass thickness and Bass wobble, and hits, which nothing uses at the moment.
 // Toggled with B. It only listens: nothing here affects the visualisers.
 
 const HISTORY_SECONDS = 4;
 const TRACES = [
     { key: 'raw', label: 'Bass in the music', colour: 'rgba(255, 255, 255, 0.35)', filled: true },
-    { key: 'hit', label: 'Hits (bass kink)', colour: '#e76624' },
-    { key: 'level', label: 'Level (bass thickness)', colour: '#00a888' },
+    { key: 'hit', label: 'New notes', colour: '#e76624' },
+    { key: 'level', label: 'Bass level', colour: '#00a888' },
 ];
 
 let monitor = null; // Set while it's showing
@@ -75,8 +75,8 @@ function update(current) {
 
     const now = performance.now();
     const { history } = current;
-    const { bass, signals } = microphone;
-    history.push({ time: now, raw: bass.raw, level: bass.level, hit: signals.bands.low.hit });
+    const { bass } = microphone;
+    history.push({ time: now, raw: bass.raw, level: bass.level, hit: bass.hit });
     while (history[0].time < now - HISTORY_SECONDS * 1000) {
         history.shift();
     }
