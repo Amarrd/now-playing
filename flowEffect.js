@@ -40,10 +40,11 @@ class FlowEffect {
         this.counter += 0.01;
     }
 
-    render(context, volume) {
+    // colourVolume sets the hue of new particles, if it should be different from what moves them
+    render(context, volume, colourVolume = volume) {
         this.particles.forEach(particle => {
             particle.draw(context);
-            particle.updateParticle(volume, this.options);
+            particle.updateParticle(volume, this.options, colourVolume);
         })
     }
 

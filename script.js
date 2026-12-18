@@ -8,13 +8,16 @@ const levelMeter = require('./levelMeter');
 const normaliser = require('./normaliser');
 const Panel = require('./panel');
 const gamepad = require('./gamepad');
+const { comparison } = require('./soundSignals');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
 
-// ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js). Add &sweep to turn it slowly down and up
-var audioPromise = new URLSearchParams(location.search).get('audio') === 'synth'
-	? synthAudio.synthStream(new URLSearchParams(location.search).has('sweep'))
+// ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js). Add &sweep to turn it slowly down and up,
+// or &sections to swap between quiet and heavy passages
+const urlOptions = new URLSearchParams(location.search);
+var audioPromise = urlOptions.get('audio') === 'synth'
+	? synthAudio.synthStream({ sweep: urlOptions.has('sweep'), sections: urlOptions.has('sections') })
 	: navigator.mediaDevices.getUserMedia({
 		// The browser's voice processing is made for calls: it strips parts of music and changes the level
 		audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } }
@@ -103,6 +106,12 @@ function toggleFullscreen() {
 		console.warn('Could not go fullscreen:', error);
 		utils.showToast('The browser needs a click or key press to go fullscreen');
 	});
+}
+
+// TEMPORARY, with the comparison itself (see soundSignals.js)
+function switchResponse() {
+	comparison.useNew = !comparison.useNew;
+	utils.showToast(comparison.useNew ? 'New response' : 'Old response');
 }
 
 function enterCredentials() {
@@ -294,6 +303,7 @@ function saveToFile(toDownload, name, extension) {
 const keyActions = {
 	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', f: 'fullscreen', F: 'fullscreen',
+	c: 'switchResponse', C: 'switchResponse',
 };
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
@@ -306,9 +316,11 @@ const always = {
 	songDetails: () => fade('#current-song'),
 	identify: () => updateSong(),
 	fullscreen: toggleFullscreen,
+	switchResponse,
 };
 const whenClosed = {
 	...always,
+	nextVisualiser: switchResponse, // RT, which has no other use while the panel is closed
 	left: () => nextVisualiser(-1),
 	right: () => nextVisualiser(1),
 	previous: () => nextProfile(-1),

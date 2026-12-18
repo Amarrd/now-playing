@@ -1,5 +1,6 @@
 const BaseVisualiser = require("./baseVisualiser");
 const Effect = require("./flowEffect");
+const { comparison } = require('./soundSignals');
 
 class FlowVisualiser extends BaseVisualiser {
     static title = 'Flow Field';
@@ -21,9 +22,27 @@ class FlowVisualiser extends BaseVisualiser {
         this.ctx.lineCap = "round";
         this.ctx.lineJoin = "round";
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        let normVolume = this.getNormalisedVolume(this.microphone);
-        this.effect.updateEffect(normVolume, this.profile);
-        this.effect.render(this.ctx, normVolume);
+        if (comparison.useNew) {
+            const response = FlowVisualiser.respond(this.microphone.signals.bands);
+            // The old volume went from 0 to about this, and the effect is tuned to expect it
+            const scale = this.profile.volume / 12;
+            this.effect.updateEffect(response.bend * scale, this.profile);
+            this.effect.render(this.ctx, response.speed * scale, response.colour * scale);
+        } else {
+            let normVolume = this.getNormalisedVolume(this.microphone);
+            this.effect.updateEffect(normVolume, this.profile);
+            this.effect.render(this.ctx, normVolume);
+        }
+    }
+
+    // Lows bend the field, mids move the particles and highs colour the new ones, each from 0 to 1.
+    // A steady part gives the field some shape in quiet music and more in full music, with hits on top
+    static respond({ low, mid, high }) {
+        return {
+            bend: 0.1 + 0.2 * low.intensity + 0.7 * low.hit,
+            speed: 0.05 + 0.2 * mid.intensity + 0.75 * mid.hit,
+            colour: 0.5 * high.intensity + 0.5 * high.hit,
+        };
     }
 
     getNormalisedVolume(microphone) {

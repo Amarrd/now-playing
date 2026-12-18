@@ -1,4 +1,5 @@
 const { Normaliser } = require('./normaliser');
+const { SoundSignals } = require('./soundSignals');
 
 class Microphone {
     constructor(audioPromise) {
@@ -12,6 +13,8 @@ class Microphone {
             this.dataArray = new Uint8Array(bufferLength);
             this.normaliser = new Normaliser(this.audioContext, this.microphone);
             this.normaliser.output.connect(this.analyser);
+            this.signals = new SoundSignals(this.audioContext, this.normaliser.output);
+            this.lastUpdate = performance.now();
             this.initialised = true;
             this.lastVolume = 0;
         }.bind(this)).catch(error => {
@@ -22,7 +25,12 @@ class Microphone {
 
     // Call once per frame, before reading the volume or samples
     update() {
+        const now = performance.now();
+        // Seconds since the last frame. Capped, so a pause in another tab isn't treated as one long frame
+        this.elapsed = Math.min((now - this.lastUpdate) / 1000, 0.1);
+        this.lastUpdate = now;
         this.normaliser.update();
+        this.signals.update(this.elapsed);
     }
 
     getVolume() {

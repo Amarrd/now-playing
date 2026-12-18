@@ -2,4 +2,5 @@ notes/
 node_modules/
 .DS_Store
 bundle.js
+lab-bundle.js
 _site/

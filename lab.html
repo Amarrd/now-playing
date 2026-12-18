@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<title>Sound lab</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="icon" href="icons/icon-192.png">
+	<style>
+		:root {
+			color-scheme: dark;
+			--surface: #191919;
+			--ink: #efefef;
+			--muted: #9c9c9c;
+			--line: #303030;
+			--blue: #338ced;
+			--orange: #e76624;
+			--aqua: #00a888;
+		}
+
+		* { box-sizing: border-box; margin: 0; }
+
+		body {
+			max-width: 1100px;
+			margin: 0 auto;
+			padding: 32px 24px 64px;
+			background: #0b0b0b;
+			color: var(--ink);
+			font: 16px/1.5 Roboto, system-ui, sans-serif;
+		}
+
+		h1 { font-size: 28px; }
+		h2 { font-size: 20px; }
+		p { max-width: 75ch; color: var(--muted); }
+		p strong { color: var(--ink); }
+
+		button, select {
+			padding: 8px 14px;
+			border: 1px solid #474747;
+			border-radius: 8px;
+			background: var(--surface);
+			color: var(--ink);
+			font: inherit;
+			cursor: pointer;
+		}
+
+		button[aria-pressed=true] { border-color: var(--ink); background: #303030; }
+
+		.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; }
+		.group { display: flex; align-items: center; gap: 6px; }
+
+		.toolbar {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			padding: 12px 0;
+			background: #0b0b0b;
+			border-bottom: 1px solid var(--line);
+		}
+
+		section { margin-top: 24px; padding: 20px; border-radius: 12px; background: var(--surface); }
+		canvas { display: block; width: 100%; margin-top: 12px; }
+
+		.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+		.legend span::before {
+			content: '';
+			display: inline-block;
+			width: 16px;
+			height: 3px;
+			margin-right: 8px;
+			vertical-align: middle;
+			border-radius: 2px;
+			background: var(--key);
+		}
+
+		.readout { min-height: 21px; margin-top: 6px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+		table { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+		th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; }
+		th { color: var(--muted); font-size: 14px; font-weight: normal; }
+		th:first-child, td:first-child { text-align: left; }
+		[hidden] { display: none !important; }
+	</style>
+	<script src="lab-bundle.js" defer></script>
+</head>
+
+<body>
+	<h1>Sound lab</h1>
+	<p>What the visualisers hear, what they do with it now, and what they could do instead. Pick something to listen to.</p>
+
+	<div class="row" id="sources">
+		<button id="generated">Quiet and heavy test beat</button>
+		<button id="file">Music file…</button>
+		<button id="input">Microphone or line in</button>
+		<input type="file" id="fileInput" accept="audio/*" hidden>
+	</div>
+	<p id="error" role="alert"></p>
+
+	<main id="lab" hidden>
+		<audio id="player" controls loop hidden></audio>
+		<div class="row toolbar">
+			<div class="group" id="bands" role="group" aria-label="Band">
+				<button data-band="low">Low</button>
+				<button data-band="mid">Mid</button>
+				<button data-band="high">High</button>
+			</div>
+			<label>Circles profile <select id="profile"></select></label>
+			<div class="group" id="passages" role="group" aria-label="This passage is">
+				<span>This passage is</span>
+				<button data-passage="quiet">Quiet</button>
+				<button data-passage="heavy">Heavy</button>
+			</div>
+			<button id="freeze">Freeze</button>
+			<span id="now"></span>
+		</div>
+
+		<section>
+			<h2>1. What it hears</h2>
+			<p>The browser splits the sound into 1,024 slices of frequency and measures how loud each one is. Each Circles dot
+				follows one slice, starting from the lowest in the centre. <span id="spectrumNote"></span></p>
+			<canvas id="spectrum" height="240"></canvas>
+			<div class="readout" id="spectrumReadout"></div>
+		</section>
+
+		<section>
+			<h2>2. What Circles does with it</h2>
+			<p>One dot, over the last 12 seconds. Size and colour jump up with the sound, then come down at a fixed rate.
+				<strong>Watch how much slower the colour falls.</strong> <span id="dotNote"></span></p>
+			<div class="legend">
+				<span style="--key: var(--blue)">Sound in this slice</span>
+				<span style="--key: var(--orange)">Dot size</span>
+				<span style="--key: var(--aqua)">Dot colour (along the gradient)</span>
+			</div>
+			<canvas id="circles" height="200"></canvas>
+			<div class="readout" id="circlesReadout"></div>
+		</section>
+
+		<section>
+			<h2>3. What Flow Field does with it</h2>
+			<p>One number for the whole sound: the volume compared with its recent peak. It bends the field, sets the speed and
+				picks the colour of new particles.</p>
+			<canvas id="flow" height="160"></canvas>
+			<div class="readout" id="flowReadout"></div>
+		</section>
+
+		<section>
+			<h2>4. New: intensity and hits</h2>
+			<p>The same sound split in two. Intensity says how full this band is and moves slowly. Hits show how
+				much louder it has just got, compared with what's usual at the moment, so they <strong>keep their size when the music gets busy</strong>.</p>
+			<div class="legend">
+				<span style="--key: var(--blue)">Intensity</span>
+				<span style="--key: var(--orange)">Hits</span>
+			</div>
+			<canvas id="proposed" height="200"></canvas>
+			<div class="readout" id="proposedReadout"></div>
+		</section>
+
+		<section>
+			<h2>5. Quiet against heavy</h2>
+			<p><strong>Movement</strong> is how far a value travels each second: 1.0 is the whole range once. <strong>Sits at</strong>
+				is its average. Saturated means high and barely moving. Circles is averaged over the three bands, and the
+				first 2 seconds after a change are left out. <span id="passageNote"></span></p>
+			<table>
+				<thead>
+					<tr><th></th><th>Movement, quiet</th><th>Movement, heavy</th><th>Sits at, quiet</th><th>Sits at, heavy</th></tr>
+				</thead>
+				<tbody id="comparison"></tbody>
+			</table>
+		</section>
+	</main>
+</body>
+
+</html>

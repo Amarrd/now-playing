@@ -4,8 +4,8 @@
   "private": true,
   "description": "Audio visualiser with song identification via ACRCloud",
   "scripts": {
-    "build": "esbuild script.js --bundle --format=iife --minify --outfile=bundle.js",
-    "dev": "esbuild script.js --bundle --format=iife --sourcemap --outfile=bundle.js --watch --servedir=. --serve=127.0.0.1:8000",
+    "build": "esbuild bundle=script.js lab-bundle=lab.js --bundle --format=iife --minify --outdir=.",
+    "dev": "esbuild bundle=script.js lab-bundle=lab.js --bundle --format=iife --sourcemap --outdir=. --watch --servedir=. --serve=127.0.0.1:8000",
     "lint": "eslint ."
   },
   "dependencies": {

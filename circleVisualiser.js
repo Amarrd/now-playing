@@ -3,6 +3,10 @@ const utils = require('./utils');
 const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const colourPicker = require('./colourPicker')
+const { comparison } = require('./soundSignals');
+
+const SIZE_FALL_SECONDS = 0.3;
+const COLOUR_FALL_SECONDS = 0.5;
 
 class CircleVisualiser extends BaseVisualiser {
     static title = 'Circles';
@@ -13,6 +17,7 @@ class CircleVisualiser extends BaseVisualiser {
         this.totalDots = 0;
         this.dotSizes = [];
         this.gradientIndexes = [];
+        this.gradientPositions = [];
         this.frameCount = 0;
         this.currentColour = 0;
 
@@ -59,11 +64,20 @@ class CircleVisualiser extends BaseVisualiser {
                 let dotSize = Math.round(utils.map(samples[currDot], 0, sensitivity, this.profile.dotMin, this.profile.dotGrowth * dotCountAdjustment, true) * volume)
                 let gradientIndex = Math.round(utils.map(samples[currDot], 0, sensitivity, 0, this.gradientArray.length - 1, true))
 
-                if (dotSize < currentDotSize) {
+                if (comparison.useNew) {
+                    const level = Math.min(samples[currDot] / sensitivity, 1);
+                    const target = CircleVisualiser.respond(level, this.microphone.signals.bandAt(currDot));
+                    const biggest = this.profile.dotGrowth * dotCountAdjustment;
+                    dotSize = utils.map(target.size, 0, 1, this.profile.dotMin, biggest, true) * volume;
+                    dotSize = CircleVisualiser.fall(currentDotSize, dotSize, SIZE_FALL_SECONDS, this.microphone.elapsed);
+                    // Kept unrounded between frames, or small falls would be lost
+                    this.gradientPositions[currDot] = CircleVisualiser.fall(this.gradientPositions[currDot] || 0, target.colour, COLOUR_FALL_SECONDS, this.microphone.elapsed);
+                    gradientIndex = Math.round(this.gradientPositions[currDot] * (this.gradientArray.length - 1)) || 0;
+                } else if (dotSize < currentDotSize) {
                     dotSize = Math.max(currentDotSize * 0.98, this.profile.dotMin);
                 }
 
-                if (gradientIndex < currentGradientIndex) {
+                if (!comparison.useNew && gradientIndex < currentGradientIndex) {
                     gradientIndex = Math.max(currentGradientIndex - 1, 0);
                 }
 
@@ -81,6 +95,20 @@ class CircleVisualiser extends BaseVisualiser {
                 currDot++;
             }
         }
+    }
+
+    // How big and how far along the gradient a dot should be, 0 to 1, for the level of its own slice of sound.
+    // Steady sound only goes part of the way, and further when the music is fuller. Hits use the rest
+    static respond(level, { intensity, hit }) {
+        return {
+            size: level * (0.35 + 0.25 * intensity + 0.4 * hit),
+            colour: level * (0.4 + 0.3 * intensity + 0.3 * hit),
+        };
+    }
+
+    // Up straight away, down gradually, at the same speed whatever the frame rate
+    static fall(current, target, seconds, elapsed) {
+        return target >= current ? target : target + (current - target) * Math.exp(-elapsed / seconds);
     }
 
     get settings() {

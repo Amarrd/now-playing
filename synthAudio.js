@@ -7,6 +7,9 @@
 //
 // With &sweep it fades down and back up to imitate changing the amp volume. That one is audible,
 // and shows its current level on screen.
+//
+// With &sections it swaps every 8 seconds between a quiet, sparse passage and a heavy, dense one,
+// for checking that the visualisers have room to react in both. The sound lab (lab.html) uses this too.
 
 const normaliser = require('./normaliser');
 
@@ -97,6 +100,63 @@ function tone(ctx, output, type, note, time, peak, decay, cutoff) {
     osc.stop(time + decay);
 }
 
+const STEPS_PER_SECTION = 64; // 4 bars
+let section = null; // 'quiet' or 'heavy', when playing sections
+
+function currentSection() {
+    return section;
+}
+
+// A soft bass note each bar and a few notes of melody, with gaps in between
+function playQuietStep(ctx, output, step, time) {
+    const position = step % 16;
+    const chord = CHORDS[Math.floor(step / 16) % CHORDS.length];
+    if (position === 0) {
+        tone(ctx, output, 'triangle', chord[0] - 12, time, 0.12, STEP_SECONDS * 8, 800);
+    }
+    const melody = { 2: 2, 5: 1, 10: 0 }[position];
+    if (melody !== undefined) {
+        tone(ctx, output, 'sawtooth', chord[melody] + 12, time, 0.12, STEP_SECONDS * 3, 2500);
+    }
+}
+
+// Added to the normal beat: a wall of held chords, constant hats and noise, like loud guitars and cymbals
+function playHeavyStep(ctx, output, noise, step, time) {
+    const chord = CHORDS[Math.floor(step / 16) % CHORDS.length];
+    hat(ctx, output, noise, time);
+    if (step % 16 !== 0) {
+        return;
+    }
+    const end = time + STEP_SECONDS * 16;
+    const wall = ctx.createGain();
+    wall.gain.value = 0.12;
+    wall.connect(output);
+    chord.flatMap(note => [note - 12, note, note + 12]).forEach(note => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = midiToFrequency(note);
+        osc.connect(wall);
+        osc.start(time);
+        osc.stop(end);
+    });
+    const wash = ctx.createBufferSource();
+    wash.buffer = noise;
+    wash.loop = true;
+    wash.connect(wall);
+    wash.start(time);
+    wash.stop(end);
+}
+
+function playSectionStep(ctx, output, noise, step, time) {
+    section = Math.floor(step / STEPS_PER_SECTION) % 2 === 0 ? 'quiet' : 'heavy';
+    if (section === 'quiet') {
+        playQuietStep(ctx, output, step, time);
+    } else {
+        playStep(ctx, output, noise, step, time);
+        playHeavyStep(ctx, output, noise, step, time);
+    }
+}
+
 function playStep(ctx, output, noise, step, time) {
     const position = step % 16;
     const chord = CHORDS[Math.floor(step / 16) % CHORDS.length];
@@ -139,13 +199,20 @@ function updateSweep(ctx, output, readout) {
     readout.textContent = `Beat volume ${Math.round(db)} dB ${fallingNow ? '↓' : '↑'}   Normalising ${normaliser.isEnabled() ? 'on' : 'off'}`;
 }
 
-function startBeat(sweep) {
+function startBeat({ sweep = false, sections = false, audible = sweep } = {}) {
     const ctx = new AudioContext();
     const destination = ctx.createMediaStreamDestination();
     const output = ctx.createGain();
-    output.connect(destination);
+    if (sections) {
+        // Squashes the loud parts together, as most released music is
+        const compressor = ctx.createDynamicsCompressor();
+        output.connect(compressor);
+        compressor.connect(destination);
+    } else {
+        output.connect(destination);
+    }
     const readout = sweep ? createReadout() : null;
-    if (sweep) {
+    if (audible) {
         connectSpeakers(ctx, output);
     }
     const noise = createNoiseBuffer(ctx);
@@ -158,7 +225,7 @@ function startBeat(sweep) {
             updateSweep(ctx, output, readout);
         }
         while (nextStepTime < ctx.currentTime + LOOKAHEAD_SECONDS) {
-            playStep(ctx, output, noise, step, nextStepTime);
+            (sections ? playSectionStep : playStep)(ctx, output, noise, step, nextStepTime);
             nextStepTime += STEP_SECONDS;
             step++;
         }
@@ -170,17 +237,17 @@ function startBeat(sweep) {
 // Resolves with a MediaStream of the beat, like getUserMedia does with the microphone.
 // Browsers only allow audio to start after a click or key press, so the beat
 // (and the visualisers' reaction to it) begins on the first one.
-function synthStream(sweep) {
+function synthStream(options) {
     return new Promise(resolve => {
         function start() {
             document.removeEventListener('pointerdown', start);
             document.removeEventListener('keydown', start);
             console.log('Using generated beat in place of the microphone');
-            resolve(startBeat(sweep));
+            resolve(startBeat(options));
         }
         document.addEventListener('pointerdown', start);
         document.addEventListener('keydown', start);
     });
 }
 
-module.exports = { synthStream };
+module.exports = { synthStream, startBeat, currentSection };
