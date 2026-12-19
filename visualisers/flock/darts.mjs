@@ -13,6 +13,8 @@ const LIFT = 14; // Stronger keeps birds more level in turns
 // sun, behind and fill are brightnesses. below: the colour of the fill from underneath, which is darker at 0
 const SHADED = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8) };
 const EVEN = { sun: 0, behind: 0, fill: 2.7, below: new Color(0xffffff) };
+// Extra lights for the sides left in shadow, and how bright they are when they're on. Even light doesn't change these
+const EXTRA = { front: 1, left: 1, right: 1, under: 2 };
 
 // A folded paper dart pointing along z: two long wings meeting in a shallow V
 function dartShape() {
@@ -35,26 +37,34 @@ export class Darts {
         this.scene.fog = new Fog(0x000000, 1, 100); // Birds further away are darker, which shows the depth
         this.camera = new PerspectiveCamera(45, 1, 0.5, 400);
 
-        this.sun = new DirectionalLight(0xffffff);
-        this.sun.position.set(0.5, 1, 0.4);
-        this.behind = new DirectionalLight(0xffffff);
-        this.behind.position.set(-0.6, -0.3, -1);
-        this.fill = new HemisphereLight(0xffffff);
-        this.scene.add(this.sun, this.behind, this.fill);
+        // Only the direction a light comes from matters, not how far away it is. front, left and right are placed in render,
+        // as they move with the camera
+        this.lights = {
+            fill: new HemisphereLight(0xffffff),
+            sun: new DirectionalLight(0xffffff),
+            behind: new DirectionalLight(0xffffff),
+            front: new DirectionalLight(0xffffff),
+            left: new DirectionalLight(0xffffff),
+            right: new DirectionalLight(0xffffff),
+            under: new DirectionalLight(0xffffff),
+        };
+        this.lights.sun.position.set(0.5, 1, 0.4);
+        this.lights.behind.position.set(-0.6, -0.3, -1);
+        this.lights.under.position.set(0, -1, 0);
+        this.scene.add(...Object.values(this.lights));
 
         this.shape = dartShape();
         this.material = new MeshStandardMaterial({ side: DoubleSide, roughness: 1, metalness: 0 });
-        this.setEvenness(0);
         this.setCount(0);
     }
 
-    // evenness: 0 to 1
-    setEvenness(evenness) {
-        const between = key => SHADED[key] + (EVEN[key] - SHADED[key]) * evenness;
-        this.sun.intensity = between('sun');
-        this.behind.intensity = between('behind');
-        this.fill.intensity = between('fill');
-        this.fill.groundColor.lerpColors(SHADED.below, EVEN.below, evenness);
+    // evenness: 0 to 1. isOn(name) says whether each light is on
+    setLights(evenness, isOn) {
+        for (const [name, light] of Object.entries(this.lights)) {
+            const brightness = EXTRA[name] ?? SHADED[name] + (EVEN[name] - SHADED[name]) * evenness;
+            light.intensity = isOn(name) ? brightness : 0; // Removing it instead would cause a pause, to rebuild the shaders
+        }
+        this.lights.fill.groundColor.lerpColors(SHADED.below, EVEN.below, evenness);
     }
 
     setCount(count) {
@@ -118,6 +128,9 @@ export class Darts {
     render([x, y, z], distance, angle, fade) {
         this.camera.position.set(x + Math.sin(angle) * distance, y + distance * 0.12, z + Math.cos(angle) * distance);
         this.camera.lookAt(x, y, z);
+        this.lights.front.position.set(Math.sin(angle), 0.12, Math.cos(angle));
+        this.lights.right.position.set(Math.cos(angle), 0, -Math.sin(angle));
+        this.lights.left.position.set(-Math.cos(angle), 0, Math.sin(angle));
         this.scene.fog.near = distance * 0.8;
         // Where birds would be completely black. Half the fade puts that twice as far behind the near point
         this.scene.fog.far = distance * (0.8 + 1.6 / Math.max(fade, 0.0001));

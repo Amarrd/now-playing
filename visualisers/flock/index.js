@@ -8,6 +8,10 @@ const { Darts, toRgb } = require('./darts.mjs');
 
 const FOLLOW_SECONDS = 0.6; // The camera lags behind the flock, so you can see it move
 const GRADIENT_STEPS = 500;
+// The setting that turns each light in darts.mjs on or off
+const LIGHT_KEYS = {
+    fill: 'fillLight', sun: 'sunLight', behind: 'backLight', front: 'frontLight', left: 'leftLight', right: 'rightLight', under: 'underLight',
+};
 
 function gradientOf(profile) {
     return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
@@ -42,15 +46,22 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'swerve', label: 'Swerve', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
-            { key: 'evenLight', label: 'Even light', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 0 },
-            { key: 'distanceFade', label: 'Distance fade', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 100 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
+            { key: 'underLight', label: 'From below', type: 'toggle', tab: 'Lights', default: false },
+            { key: 'frontLight', label: 'From the camera', type: 'toggle', tab: 'Lights', default: false },
+            { key: 'leftLight', label: 'From the left', type: 'toggle', tab: 'Lights', default: false },
+            { key: 'rightLight', label: 'From the right', type: 'toggle', tab: 'Lights', default: false },
+            { key: 'fillLight', label: 'All round', type: 'toggle', tab: 'Lights', default: true },
+            { key: 'sunLight', label: 'Sun', type: 'toggle', tab: 'Lights', default: true },
+            { key: 'backLight', label: 'From behind', type: 'toggle', tab: 'Lights', default: true },
+            { key: 'evenLight', label: 'Even light', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'distanceFade', label: 'Distance fade', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 100 },
         ];
     }
 
     updateControls() {
         this.gradientArray = gradientOf(this.profile);
-        this.darts.setEvenness(this.profile.evenLight / 100);
+        this.darts.setLights(this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);
         if (this.flock.count !== this.profile.birds) {
             this.flock.resize(this.profile.birds);
             this.darts.setCount(this.profile.birds);
