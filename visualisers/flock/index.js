@@ -44,6 +44,7 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'follow', label: 'Follow each other', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
             { key: 'stir', label: 'Stir with volume', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'swerve', label: 'Swerve', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'swerveSkip', label: 'Swells to skip', type: 'slider', tab: 'Motion', min: 0, max: 8, default: 0 },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
