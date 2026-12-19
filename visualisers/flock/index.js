@@ -3,6 +3,7 @@ const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const colourPicker = require('../../colourPicker');
 const { Flock, EDGE } = require('./simulation');
+const Swell = require('./swell');
 const { Darts, toRgb } = require('./darts.mjs');
 
 const FOLLOW_SECONDS = 0.6; // The camera lags behind the flock, so you can see it move
@@ -20,6 +21,7 @@ class FlockVisualiser extends BaseVisualiser {
     constructor(audioPromise) {
         super(require('./defaultProfiles.json'), audioPromise);
         this.flock = new Flock();
+        this.swell = new Swell();
         this.darts = new Darts(this.canvas);
         this.darts.resize(window.innerWidth, window.innerHeight);
         this.lookingAt = [0, 0, 0];
@@ -37,6 +39,7 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'together', label: 'Stay together', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
             { key: 'follow', label: 'Follow each other', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
             { key: 'stir', label: 'Stir with volume', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'swerve', label: 'Swerve', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
@@ -58,7 +61,8 @@ class FlockVisualiser extends BaseVisualiser {
     draw() {
         const { elapsed, bass, fullness } = this.microphone;
         const { flock, profile } = this;
-        flock.update(elapsed, profile, { bass: bass.level, fullness: fullness.level });
+        this.swell.update(elapsed, bass.level, this.microphone.getVolume());
+        flock.update(elapsed, profile, { bass: bass.level, fullness: fullness.level, swell: this.swell.level });
 
         // The gradient dialog swaps the gradient without calling updateControls
         if (this.coloursFrom !== this.gradientArray) {

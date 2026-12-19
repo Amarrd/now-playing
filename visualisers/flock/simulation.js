@@ -4,7 +4,8 @@
 // Everything the flock does as a whole comes from those. Two gentle extras keep it interesting: a wandering point that
 // everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
 //
-// The music can change two things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
+// The music can change three things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
+// Rises in the bass or volume swerve the whole flock left or right, and it swings back as they fade.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
 
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
@@ -19,6 +20,10 @@ const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't 
 // With Stir with volume at 100: what speed and wind are multiplied by in the quietest music, and the fullest
 const SPEED_RANGE = [0.6, 2];
 const WIND_RANGE = [0.5, 4];
+const SWERVE_ANGLE = Math.PI * 0.4; // How far the biggest swell would turn the flock, with Swerve at 100. Most fade before they get there
+const SWERVE_SECONDS = 0.15; // How long a turn takes. Shorter is more of a jolt, longer is more of a sway
+const SWELL_STARTS = 0.3; // Smaller ones still turn the flock a little, but don't change which way the next one goes
+const SWELL_ENDS = 0.1;
 const BASS_PUSH = 40; // With Bass wave at 100 and Speed at 50
 const WAVE_SECONDS = 0.3; // How long a bass note takes to reach the edge. Much longer and it stops looking in time
 const WAVE_STEPS = 30; // How finely the wave is split between the middle and the edge
@@ -41,6 +46,9 @@ class Flock {
         this.resize(0);
         this.firstInCell = new Int32Array(CELLS);
         this.usualBass = 0;
+        this.swerve = 0; // How far the flock is turned at the moment, in radians. Below 0 is the other way
+        this.side = 1; // Which way the next swell turns it: 1 or -1
+        this.swelling = false;
         this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
     }
@@ -83,6 +91,22 @@ class Flock {
         return (x * 73856093 ^ y * 19349663 ^ z * 83492791) & (CELLS - 1);
     }
 
+    // Turns with each swell, and back again as it fades. Returns how fast it's turning, in radians a second
+    updateSwerve(seconds, swell, amount) {
+        // Each swell goes the other way to the last, or the flock would keep leaning to one side.
+        // Changes over once the last one has faded, when there's hardly any turn left to undo
+        if (swell > SWELL_STARTS) {
+            this.swelling = true;
+        } else if (this.swelling && swell < SWELL_ENDS) {
+            this.swelling = false;
+            this.side = -this.side;
+        }
+        const target = this.side * swell * amount * SWERVE_ANGLE;
+        const turn = (target - this.swerve) * (1 - Math.exp(-seconds / SWERVE_SECONDS));
+        this.swerve += turn;
+        return seconds > 0 ? turn / seconds : 0;
+    }
+
     // Starts the latest bass in the middle, and moves what was already there outwards
     moveWave(elapsed, bass) {
         this.usualBass += (bass - this.usualBass) * (1 - Math.exp(-elapsed / USUAL_BASS_SECONDS));
@@ -100,8 +124,8 @@ class Flock {
         }
     }
 
-    // spacing: how far apart birds like to be. The other settings: 0 to 100. bass and fullness: 0 to 1
-    update(elapsed, { spacing, speed: usualSpeed, together, follow, stir = 0, bassWave = 0 }, { bass = 0, fullness = 0 } = {}) {
+    // spacing: how far apart birds like to be. The other settings: 0 to 100. bass, fullness and swell: 0 to 1
+    update(elapsed, { spacing, speed: usualSpeed, together, follow, stir = 0, swerve = 0, bassWave = 0 }, { bass = 0, fullness = 0, swell = 0 } = {}) {
         const faster = stirred(SPEED_RANGE, fullness, stir / 100);
         const speed = usualSpeed * faster;
         const wind = WIND * stirred(WIND_RANGE, fullness, stir / 100);
@@ -113,6 +137,7 @@ class Flock {
         this.time += seconds * speed / 50;
         this.fillCells(sight);
         this.moveWave(elapsed, bass);
+        const turning = this.updateSwerve(seconds, swell, swerve / 100);
         const bassPush = BASS_PUSH * bassWave / 100 * speed / 50; // Less for slow birds, or it would throw them about
         const [centreX, centreY, centreZ] = this.centre;
         const edge = this.spread * EDGE;
@@ -177,7 +202,9 @@ class Flock {
             const tooStrong = Math.hypot(pushX, pushY, pushZ) / strongest;
             const scale = tooStrong > 1 ? 1 / tooStrong : 1;
             pushes[i] = pushX * scale; pushes[i + 1] = pushY * scale; pushes[i + 2] = pushZ * scale;
-            // Added after the limit, or birds already turning hard would miss the bass
+            // The music's pushes are added after the limit, or birds already turning hard would miss them.
+            // Pushing at right angles to where a bird is going turns it without changing its speed, and makes it lean
+            pushes[i] += vz * turning; pushes[i + 2] -= vx * turning;
             if (bassPush > 0) {
                 const outX = x - centreX, outY = y - centreY, outZ = z - centreZ;
                 const out = Math.hypot(outX, outY, outZ) / edge; // 0 in the middle, 1 at the edge
