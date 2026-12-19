@@ -42,14 +42,14 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'swerve', label: 'Swerve', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
-            { key: 'softLight', label: 'Soft light', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'evenLight', label: 'Even light', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 0 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
         ];
     }
 
     updateControls() {
         this.gradientArray = gradientOf(this.profile);
-        this.darts.setSoftness(this.profile.softLight / 100);
+        this.darts.setEvenness(this.profile.evenLight / 100);
         if (this.flock.count !== this.profile.birds) {
             this.flock.resize(this.profile.birds);
             this.darts.setCount(this.profile.birds);

@@ -8,11 +8,11 @@ import {
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
 const LIFT = 14; // Stronger keeps birds more level in turns
 
-// The lighting with Soft light at 0, and at 100. With a strong sun, the whole flock blinks when it turns together.
-// Softer light comes from all round, so birds look much the same whichever way they face, but their shape shows less.
-// sun, behind and fill are brightnesses. below: the colour of the fill from underneath. roughness: 1 is matt, with no glints
-const CRISP = { sun: 4.5, behind: 2.5, fill: 1.8, below: new Color(0x606060), roughness: 0.42, metalness: 0.25 };
-const SOFT = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8), roughness: 1, metalness: 0 };
+// The lighting with Even light at 0, and at 100. Mostly light from all round, as the flock turns together: with a strong
+// sun, or shiny wings, all of it blinks at once. Completely even light has no shadows, but doesn't show the birds' shape.
+// sun, behind and fill are brightnesses. below: the colour of the fill from underneath, which is darker at 0
+const SHADED = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8) };
+const EVEN = { sun: 0, behind: 0, fill: 2.7, below: new Color(0xffffff) };
 
 // A folded paper dart pointing along z: two long wings meeting in a shallow V
 function dartShape() {
@@ -43,20 +43,18 @@ export class Darts {
         this.scene.add(this.sun, this.behind, this.fill);
 
         this.shape = dartShape();
-        this.material = new MeshStandardMaterial({ side: DoubleSide });
-        this.setSoftness(0);
+        this.material = new MeshStandardMaterial({ side: DoubleSide, roughness: 1, metalness: 0 });
+        this.setEvenness(0);
         this.setCount(0);
     }
 
-    // softness: 0 to 1
-    setSoftness(softness) {
-        const between = key => CRISP[key] + (SOFT[key] - CRISP[key]) * softness;
+    // evenness: 0 to 1
+    setEvenness(evenness) {
+        const between = key => SHADED[key] + (EVEN[key] - SHADED[key]) * evenness;
         this.sun.intensity = between('sun');
         this.behind.intensity = between('behind');
         this.fill.intensity = between('fill');
-        this.fill.groundColor.lerpColors(CRISP.below, SOFT.below, softness);
-        this.material.roughness = between('roughness');
-        this.material.metalness = between('metalness');
+        this.fill.groundColor.lerpColors(SHADED.below, EVEN.below, evenness);
     }
 
     setCount(count) {
