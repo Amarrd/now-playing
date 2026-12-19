@@ -1,0 +1,169 @@
+// The flock itself: where every bird is and where it's going. Knows nothing about drawing.
+//
+// Each bird follows three rules, looking only at the birds near it: don't crowd them, head the same way, and stay close.
+// Everything the flock does as a whole comes from those. Two gentle extras keep it interesting: a wandering point that
+// everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
+
+const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
+const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
+const SIGHT = 2; // How far birds can see, compared with how far apart they like to be
+const PERSONAL_SPACE = 30; // How firmly birds avoid each other
+const WIND = 4;
+const HOMING = 9;
+const ROAMING_DISTANCE = 20; // How far from the wandering point they go before turning back in earnest
+const WANDER_DISTANCE = 12;
+const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't jump ahead
+const CELLS = 16384; // Must be a power of 2
+
+class Flock {
+    constructor() {
+        this.count = 0;
+        this.time = Math.random() * 1000; // So it doesn't start the same way each time
+        this.centre = [0, 0, 0];
+        this.spread = 10; // Typical distance from the centre
+        this.positions = this.velocities = this.pushes = new Float32Array(0);
+        this.resize(0);
+        this.firstInCell = new Int32Array(CELLS);
+    }
+
+    // Each array holds x, y, z for the first bird, then the second, and so on. Much faster than an object for each bird
+    resize(count) {
+        const grow = old => {
+            const grown = new Float32Array(count * 3);
+            grown.set(old.subarray(0, count * 3));
+            return grown;
+        };
+        const before = this.count;
+        this.positions = grow(this.positions);
+        this.velocities = grow(this.velocities);
+        this.pushes = grow(this.pushes); // How each bird is accelerating, which also decides how it banks
+        this.nextInCell = new Int32Array(count);
+        this.count = count;
+        for (let i = before * 3; i < count * 3; i += 3) {
+            for (let axis = 0; axis < 3; axis++) {
+                this.positions[i + axis] = this.centre[axis] + (Math.random() + Math.random() + Math.random() - 1.5) * 16; // Adding them up makes a soft cloud, not a cube
+                this.velocities[i + axis] = (Math.random() - 0.5) * 4;
+            }
+            this.velocities[i] += CRUISING_SPEED;
+        }
+    }
+
+    // Sorts birds into a grid of cells as wide as they can see, so each only has to look in the cells around it
+    fillCells(size) {
+        this.firstInCell.fill(-1);
+        for (let bird = 0; bird < this.count; bird++) {
+            const i = bird * 3;
+            const cell = this.cellAt(Math.floor(this.positions[i] / size), Math.floor(this.positions[i + 1] / size), Math.floor(this.positions[i + 2] / size));
+            this.nextInCell[bird] = this.firstInCell[cell];
+            this.firstInCell[cell] = bird;
+        }
+    }
+
+    // Cells far apart can share a number. That only costs a little time, as birds check the distance too
+    cellAt(x, y, z) {
+        return (x * 73856093 ^ y * 19349663 ^ z * 83492791) & (CELLS - 1);
+    }
+
+    // spacing: how far apart birds like to be. speed, together and follow: 0 to 100
+    update(elapsed, { spacing, speed, together, follow }) {
+        const seconds = Math.min(elapsed, LONGEST_STEP);
+        const sight = spacing * SIGHT;
+        const cruising = CRUISING_SPEED * speed / 50;
+        const strongest = cruising * 2.2; // Limits how sharply they can turn
+        this.time += seconds * speed / 50;
+        this.fillCells(sight);
+
+        const { positions, velocities, pushes, time } = this;
+        const targetX = WANDER_DISTANCE * Math.sin(time * 0.23);
+        const targetY = WANDER_DISTANCE * 0.5 * Math.sin(time * 0.31 + 1);
+        const targetZ = WANDER_DISTANCE * Math.sin(time * 0.17 + 2);
+
+        for (let bird = 0; bird < this.count; bird++) {
+            const i = bird * 3;
+            const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+            const vx = velocities[i], vy = velocities[i + 1], vz = velocities[i + 2];
+            const cellX = Math.floor(x / sight), cellY = Math.floor(y / sight), cellZ = Math.floor(z / sight);
+            let seen = 0;
+            let sumX = 0, sumY = 0, sumZ = 0; // Where the neighbours are, from here
+            let headX = 0, headY = 0, headZ = 0; // Where they're going
+            let awayX = 0, awayY = 0, awayZ = 0;
+
+            // Starts from a random cell. Otherwise, in a crowd, birds would always notice the ones on the same side
+            const start = Math.floor(Math.random() * 27);
+            let n = 0; // How many cells have been looked in
+            for (; n < 27 && seen < MOST_NEIGHBOURS; n++) {
+                const c = (start + n) % 27;
+                let other = this.firstInCell[this.cellAt(cellX + c % 3 - 1, cellY + Math.floor(c / 3) % 3 - 1, cellZ + Math.floor(c / 9) - 1)];
+                for (; other !== -1; other = this.nextInCell[other]) {
+                    const o = other * 3;
+                    const dx = positions[o] - x, dy = positions[o + 1] - y, dz = positions[o + 2] - z;
+                    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    if (other === bird || distance > sight || distance === 0) {
+                        continue;
+                    }
+                    seen++;
+                    sumX += dx; sumY += dy; sumZ += dz;
+                    headX += velocities[o]; headY += velocities[o + 1]; headZ += velocities[o + 2];
+                    if (distance < spacing) {
+                        const crowding = (1 - distance / spacing) / distance;
+                        awayX -= dx * crowding; awayY -= dy * crowding; awayZ -= dz * crowding;
+                    }
+                }
+            }
+
+            // In a crowd only some cells get looked in, so allow for the birds that weren't seen
+            const crowd = PERSONAL_SPACE * 27 / n;
+
+            // Slow winds, different in each part of the sky
+            let pushX = WIND * Math.sin(y * 0.11 + time * 0.5);
+            let pushY = WIND * 0.7 * Math.sin(z * 0.13 + time * 0.4);
+            let pushZ = WIND * Math.sin(x * 0.11 + time * 0.6);
+            // Turns back harder the further it has strayed. A steady pull would squash the flock into a ball
+            const homeX = targetX - x, homeY = (targetY - y) * 1.5, homeZ = targetZ - z;
+            const strayed = Math.hypot(homeX, homeY, homeZ) || 1;
+            const home = HOMING * Math.min(strayed / ROAMING_DISTANCE, 1.5) ** 2 / strayed;
+            pushX += homeX * home; pushY += homeY * home; pushZ += homeZ * home;
+            if (seen > 0) {
+                const pull = together / 100 * 1.6 / seen;
+                const match = follow / 100 * 3 / seen;
+                pushX += sumX * pull + (headX - vx * seen) * match + awayX * crowd;
+                pushY += sumY * pull + (headY - vy * seen) * match + awayY * crowd;
+                pushZ += sumZ * pull + (headZ - vz * seen) * match + awayZ * crowd;
+            }
+            const tooStrong = Math.hypot(pushX, pushY, pushZ) / strongest;
+            const scale = tooStrong > 1 ? 1 / tooStrong : 1;
+            pushes[i] = pushX * scale; pushes[i + 1] = pushY * scale; pushes[i + 2] = pushZ * scale;
+        }
+        this.move(seconds, cruising);
+    }
+
+    // Separate from working out the pushes, so every bird reacts to the same moment
+    move(seconds, cruising) {
+        const { positions, velocities, pushes } = this;
+        const middle = [0, 0, 0];
+        for (let i = 0; i < this.count * 3; i += 3) {
+            let vx = velocities[i] + pushes[i] * seconds;
+            let vy = velocities[i + 1] + pushes[i + 1] * seconds;
+            let vz = velocities[i + 2] + pushes[i + 2] * seconds;
+            // Birds can't stop or hover, so ease back towards cruising speed
+            const now = Math.hypot(vx, vy, vz) || 1;
+            const eased = 1 + (cruising / now - 1) * (1 - Math.exp(-seconds * 1.5));
+            vx *= eased; vy *= eased; vz *= eased;
+            velocities[i] = vx; velocities[i + 1] = vy; velocities[i + 2] = vz;
+            middle[0] += positions[i] += vx * seconds;
+            middle[1] += positions[i + 1] += vy * seconds;
+            middle[2] += positions[i + 2] += vz * seconds;
+        }
+        if (this.count === 0) {
+            return;
+        }
+        this.centre = middle.map(total => total / this.count);
+        let squares = 0;
+        for (let i = 0; i < this.count * 3; i++) {
+            squares += (positions[i] - this.centre[i % 3]) ** 2;
+        }
+        this.spread = Math.sqrt(squares / this.count);
+    }
+}
+
+module.exports = { Flock, CRUISING_SPEED };

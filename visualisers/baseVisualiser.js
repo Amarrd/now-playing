@@ -19,8 +19,9 @@ class BaseVisualiser {
 
         this.undoSteps = this.profiles.map(() => []); // Separate for each profile, oldest first
 
-        this.canvas = document.querySelector('#myCanvas');
-        this.ctx = this.canvas.getContext('2d');
+        this.canvas = this.freshCanvas();
+        // 3D visualisers leave ctx out and set up their own drawing, as a canvas can only ever be one or the other
+        this.ctx = this.constructor.is3d ? null : this.canvas.getContext('2d');
         this.canvas.width = window.innerWidth;
         this.canvas.height = window.innerHeight;
 
@@ -30,6 +31,14 @@ class BaseVisualiser {
         // Kept so teardown can remove the same function it added
         this.resizeListener = () => this.resize();
         window.addEventListener('resize', this.resizeListener);
+    }
+
+    // Replaces the last visualiser's canvas, which may have been used for the other kind of drawing
+    freshCanvas() {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'myCanvas';
+        document.querySelector('#myCanvas').replaceWith(canvas);
+        return canvas;
     }
 
     get profile() {
@@ -137,9 +146,6 @@ class BaseVisualiser {
         this.active = false;
         this.microphone.close();
         window.removeEventListener('resize', this.resizeListener);
-
-        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
     // Called when a setting changes or a different profile is selected

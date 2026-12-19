@@ -1,0 +1,6 @@
+[
+    { "gradientColours": ["#ffe9c9", "#ff9d4d", "#d63a6a", "#5b2a86"] },
+    { "gradientColours": ["#e8fbff", "#5cc8e8", "#2a6fdb", "#1b2a6b"], "birds": 4000, "spacing": 1.3 },
+    { "gradientColours": ["#f4ffd6", "#7ddb6a", "#1f9e89", "#14506b"], "together": 80, "follow": 30 },
+    { "gradientColours": ["#ffffff", "#d7dbe6", "#8f9bb3", "#4a5570"], "birds": 2000, "birdSize": 1.8, "spacing": 2.4, "speed": 35, "distance": 55 }
+]

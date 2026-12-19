@@ -79,6 +79,7 @@ const appValues = {
 	autoIdentify: true,
 	transition: 1, // Minutes
 	brightness: Number(localStorage.getItem('brightness')) || 100, // It used to be saved on its own
+	miniMenu: false,
 	...JSON.parse(localStorage.getItem('appSettings')), // Replaces the defaults above. Adds nothing if none are saved yet
 };
 const appSettings = {
@@ -92,6 +93,7 @@ const appSettings = {
 		},
 		// Stops short of 0, which would look like the app had stopped working
 		{ key: 'brightness', label: 'Brightness', type: 'slider', tab: 'General', min: 10, max: 100, step: 5, format: percent => `${percent}%` },
+		{ key: 'miniMenu', label: 'Mini menu', type: 'toggle', tab: 'General' },
 		{ key: 'fullscreen', label: 'Fullscreen on / off', type: 'action', tab: 'General', run: toggleFullscreen },
 	],
 	get: key => appValues[key],
@@ -114,6 +116,9 @@ const appSettings = {
 		if (key === 'brightness') {
 			applyBrightness();
 		}
+		if (key === 'miniMenu') {
+			applyMiniMenu();
+		}
 	},
 };
 
@@ -122,6 +127,11 @@ function applyBrightness() {
 	const { brightness } = appValues;
 	// No filter at all at full brightness, so there's nothing extra to draw
 	document.documentElement.style.setProperty('--dimmer', brightness < 100 ? `brightness(${brightness}%)` : 'none');
+}
+
+// For small screens, such as a laptop (see .panel.mini in style.css)
+function applyMiniMenu() {
+	document.querySelector('#panel').classList.toggle('mini', appValues.miniMenu);
 }
 
 function toggleFullscreen() {
@@ -562,7 +572,12 @@ function fade(elementId) {
 
 window.addEventListener('load', () => {
 	panel = new Panel(document.querySelector('#panel'));
-	document.querySelector('#myCanvas').addEventListener('click', () => panel.toggle());
+	// Each visualiser brings its own canvas, so this can't be added to the canvas itself
+	document.addEventListener('click', event => {
+		if (event.target.id === 'myCanvas') {
+			panel.toggle();
+		}
+	});
 	document.addEventListener('keydown', keyPressed);
 	document.addEventListener('keyup', keyReleased);
 	gamepad.start((button, isRepeat) => {
@@ -583,6 +598,7 @@ window.addEventListener('load', () => {
 	window.addEventListener('gamepaddisconnected', () => showCursor(true));
 	showCursor(true); // Starts the idle timer
 	applyBrightness();
+	applyMiniMenu();
 	startVisualiser();
 	startAutoIdentify();
 	updates.start(() => utils.hasUnsavedChanges(currentVisualiser));

@@ -11,7 +11,8 @@
   "dependencies": {
     "@jaames/iro": "5.5.2",
     "audio-encoder": "1.0.4",
-    "javascript-color-gradient": "2.4.4"
+    "javascript-color-gradient": "2.4.4",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

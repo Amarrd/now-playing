@@ -103,6 +103,7 @@ Things to know:
 - The title is also the name its profiles are saved under, so changing it later loses any saved ones.
 - For the sound, `this.microphone` has `getVolume()`, `getSamples()` (the level of each slice of sound, low to high), `bass.level` (0 to 1) and `signals` (see Sound lab below).
 - Optional methods: `updateControls()` runs when a setting or profile changes, for anything worth working out once and not every frame. `resize()` runs when the window changes size; call `super.resize()` first.
+- For 3D, add `static is3d = true`. The canvas is then left for you to set up, and there's no `this.ctx`. `visualisers/flock` does this with Three.js, which has to be loaded with `import`, so it's kept in its own `.mjs` file.
 - `settings` is read before your constructor's own fields are set, so don't use them in it, except inside an action's `run`.
 
 ## Building

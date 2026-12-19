@@ -1,0 +1,92 @@
+const BaseVisualiser = require('../baseVisualiser');
+const Gradient = require('javascript-color-gradient');
+const iro = require('@jaames/iro');
+const colourPicker = require('../../colourPicker');
+const { Flock } = require('./simulation');
+const { Darts, toRgb } = require('./darts.mjs');
+
+const FOLLOW_SECONDS = 0.6; // The camera lags behind the flock, so you can see it move
+const GRADIENT_STEPS = 500;
+
+function gradientOf(profile) {
+    return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
+}
+
+// A flock of paper darts in 3D. Doesn't react to the music yet
+class FlockVisualiser extends BaseVisualiser {
+    static title = 'Flock';
+    static is3d = true;
+
+    constructor(audioPromise) {
+        super(require('./defaultProfiles.json'), audioPromise);
+        this.flock = new Flock();
+        this.darts = new Darts(this.canvas);
+        this.darts.resize(window.innerWidth, window.innerHeight);
+        this.lookingAt = [0, 0, 0];
+        this.cameraAngle = 0;
+        this.start();
+    }
+
+    get settings() {
+        return [
+            { key: 'birds', label: 'Birds', type: 'slider', tab: 'Shape', min: 250, max: 5000, step: 250, default: 3000 },
+            { key: 'birdSize', label: 'Bird size', type: 'slider', tab: 'Shape', min: 0.1, max: 2, step: 0.05, default: 1.2 },
+            { key: 'spacing', label: 'Spacing', type: 'slider', tab: 'Shape', min: 1, max: 4, step: 0.1, default: 1.6 },
+            { key: 'distance', label: 'Distance', type: 'slider', tab: 'Shape', min: 10, max: 120, step: 5, default: 40 },
+            { key: 'speed', label: 'Speed', type: 'slider', tab: 'Motion', min: 10, max: 100, step: 5, default: 50 },
+            { key: 'together', label: 'Stay together', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
+            { key: 'follow', label: 'Follow each other', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
+            { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
+            { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
+        ];
+    }
+
+    updateControls() {
+        this.gradientArray = gradientOf(this.profile);
+        if (this.flock.count !== this.profile.birds) {
+            this.flock.resize(this.profile.birds);
+            this.darts.setCount(this.profile.birds);
+        }
+    }
+
+    getProfileHue(index = this.profileIndex) {
+        return new iro.Color(gradientOf(this.profiles[index])[GRADIENT_STEPS / 2]).hue;
+    }
+
+    draw() {
+        const { elapsed } = this.microphone;
+        const { flock, profile } = this;
+        flock.update(elapsed, profile);
+
+        // The gradient dialog swaps the gradient without calling updateControls
+        if (this.coloursFrom !== this.gradientArray) {
+            this.coloursFrom = this.gradientArray;
+            this.colours = this.gradientArray.map(toRgb);
+        }
+        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird));
+
+        const catchUp = 1 - Math.exp(-elapsed / FOLLOW_SECONDS);
+        this.lookingAt = this.lookingAt.map((value, axis) => value + (flock.centre[axis] - value) * catchUp);
+        this.cameraAngle += profile.orbit * 0.02 * elapsed;
+        this.darts.render(this.lookingAt, profile.distance, this.cameraAngle);
+    }
+
+    // From one end of the gradient in the middle of the flock to the other at the edges
+    colourOf(bird) {
+        const { positions, centre, spread } = this.flock;
+        const i = bird * 3;
+        const out = Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) / (spread * 1.8);
+        return this.colours[Math.min(Math.floor(out * this.colours.length), this.colours.length - 1)];
+    }
+
+    resize() {
+        this.darts.resize(window.innerWidth, window.innerHeight);
+    }
+
+    teardown() {
+        super.teardown();
+        this.darts.dispose();
+    }
+}
+
+module.exports = FlockVisualiser;

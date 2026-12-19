@@ -430,6 +430,21 @@ body {
     transform: translate(0, -50%);
 }
 
+/* The Mini menu setting: everything smaller, in the bottom right corner */
+.panel.mini {
+    --mini: 0.65;
+    zoom: var(--mini);
+    top: auto;
+    bottom: 24px;
+    /* Sizes in here are shrunk by zoom too, so this is still the full height of the window */
+    max-height: calc(100vh / var(--mini) - 48px);
+    transform: translateX(16px);
+}
+
+.panel.mini.open {
+    transform: none;
+}
+
 .panel button {
     padding: 0;
     background: none;

@@ -3,4 +3,5 @@
 module.exports = [
     require('./flowField'),
     require('./circles'),
+    require('./flock'),
 ];

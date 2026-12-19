@@ -13,6 +13,11 @@ module.exports = [
 		},
 	},
 	{
+		// Uses import and export
+		files: ['**/*.mjs'],
+		languageOptions: { globals: globals.browser },
+	},
+	{
 		// This file runs in Node
 		files: ['eslint.config.js'],
 		languageOptions: { globals: globals.node },
