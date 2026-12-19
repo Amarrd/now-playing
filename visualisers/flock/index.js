@@ -36,6 +36,7 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'speed', label: 'Speed', type: 'slider', tab: 'Motion', min: 10, max: 100, step: 5, default: 50 },
             { key: 'together', label: 'Stay together', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
             { key: 'follow', label: 'Follow each other', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
+            { key: 'stir', label: 'Stir with volume', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
@@ -55,9 +56,9 @@ class FlockVisualiser extends BaseVisualiser {
     }
 
     draw() {
-        const { elapsed, bass } = this.microphone;
+        const { elapsed, bass, fullness } = this.microphone;
         const { flock, profile } = this;
-        flock.update(elapsed, profile, bass.level);
+        flock.update(elapsed, profile, { bass: bass.level, fullness: fullness.level });
 
         // The gradient dialog swaps the gradient without calling updateControls
         if (this.coloursFrom !== this.gradientArray) {

@@ -50,6 +50,7 @@ class Normaliser {
         this.lastUpdate = now;
 
         const levelDb = this.measure(elapsed);
+        this.levelDb = levelDb; // Before evening out
         this.silent = levelDb < GATE_DB;
         if (!this.silent) {
             this.updateReference(levelDb, elapsed);

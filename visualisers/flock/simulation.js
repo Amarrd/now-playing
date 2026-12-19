@@ -4,7 +4,8 @@
 // Everything the flock does as a whole comes from those. Two gentle extras keep it interesting: a wandering point that
 // everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
 //
-// The music adds one more push: bass notes swell outwards from the middle, reaching the edges a moment later.
+// The music can change two things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
+// Bass notes add a push outwards from the middle, reaching the edges a moment later.
 
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
@@ -15,12 +16,20 @@ const HOMING = 9;
 const ROAMING_DISTANCE = 20; // How far from the wandering point they go before turning back in earnest
 const WANDER_DISTANCE = 12;
 const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't jump ahead
+// With Stir with volume at 100: what speed and wind are multiplied by in the quietest music, and the fullest
+const SPEED_RANGE = [0.6, 2];
+const WIND_RANGE = [0.5, 4];
 const BASS_PUSH = 40; // With Bass wave at 100 and Speed at 50
 const WAVE_SECONDS = 0.3; // How long a bass note takes to reach the edge. Much longer and it stops looking in time
 const WAVE_STEPS = 30; // How finely the wave is split between the middle and the edge
 const USUAL_BASS_SECONDS = 1.5; // How long it takes to get used to steady bass
 const EDGE = 1.8; // Where the edge is, compared with the typical distance from the centre
 const CELLS = 16384; // Must be a power of 2
+
+// What to multiply by. amount: how much of the range to use, 0 to 1
+function stirred([quietest, fullest], fullness, amount) {
+    return 1 + (quietest + (fullest - quietest) * fullness - 1) * amount;
+}
 
 class Flock {
     constructor() {
@@ -91,8 +100,12 @@ class Flock {
         }
     }
 
-    // spacing: how far apart birds like to be. speed, together, follow and bassWave: 0 to 100. bass: 0 to 1
-    update(elapsed, { spacing, speed, together, follow, bassWave = 0 }, bass = 0) {
+    // spacing: how far apart birds like to be. The other settings: 0 to 100. bass and fullness: 0 to 1
+    update(elapsed, { spacing, speed: usualSpeed, together, follow, stir = 0, bassWave = 0 }, { bass = 0, fullness = 0 } = {}) {
+        const faster = stirred(SPEED_RANGE, fullness, stir / 100);
+        const speed = usualSpeed * faster;
+        const wind = WIND * stirred(WIND_RANGE, fullness, stir / 100);
+        const homing = HOMING * faster ** 2; // Turning back at twice the speed takes four times the push. Without it, the flock would spread out of view
         const seconds = Math.min(elapsed, LONGEST_STEP);
         const sight = spacing * SIGHT;
         const cruising = CRUISING_SPEED * speed / 50;
@@ -146,13 +159,13 @@ class Flock {
             const crowd = PERSONAL_SPACE * 27 / n;
 
             // Slow winds, different in each part of the sky
-            let pushX = WIND * Math.sin(y * 0.11 + time * 0.5);
-            let pushY = WIND * 0.7 * Math.sin(z * 0.13 + time * 0.4);
-            let pushZ = WIND * Math.sin(x * 0.11 + time * 0.6);
+            let pushX = wind * Math.sin(y * 0.11 + time * 0.5);
+            let pushY = wind * 0.7 * Math.sin(z * 0.13 + time * 0.4);
+            let pushZ = wind * Math.sin(x * 0.11 + time * 0.6);
             // Turns back harder the further it has strayed. A steady pull would squash the flock into a ball
             const homeX = targetX - x, homeY = (targetY - y) * 1.5, homeZ = targetZ - z;
             const strayed = Math.hypot(homeX, homeY, homeZ) || 1;
-            const home = HOMING * Math.min(strayed / ROAMING_DISTANCE, 1.5) ** 2 / strayed;
+            const home = homing * Math.min(strayed / ROAMING_DISTANCE, 1.5) ** 2 / strayed;
             pushX += homeX * home; pushY += homeY * home; pushZ += homeZ * home;
             if (seen > 0) {
                 const pull = together / 100 * 1.6 / seen;
