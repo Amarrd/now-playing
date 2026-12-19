@@ -8,6 +8,12 @@ import {
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
 const LIFT = 14; // Stronger keeps birds more level in turns
 
+// The lighting with Soft light at 0, and at 100. With a strong sun, the whole flock blinks when it turns together.
+// Softer light comes from all round, so birds look much the same whichever way they face, but their shape shows less.
+// sun, behind and fill are brightnesses. below: the colour of the fill from underneath. roughness: 1 is matt, with no glints
+const CRISP = { sun: 4.5, behind: 2.5, fill: 1.8, below: new Color(0x606060), roughness: 0.42, metalness: 0.25 };
+const SOFT = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8), roughness: 1, metalness: 0 };
+
 // A folded paper dart pointing along z: two long wings meeting in a shallow V
 function dartShape() {
     const nose = [0, 0, 0.6];
@@ -29,15 +35,28 @@ export class Darts {
         this.scene.fog = new Fog(0x000000, 1, 100); // Birds further away are darker, which shows the depth
         this.camera = new PerspectiveCamera(45, 1, 0.5, 400);
 
-        const sun = new DirectionalLight(0xffffff, 4.5);
-        sun.position.set(0.5, 1, 0.4);
-        const behind = new DirectionalLight(0xffffff, 2.5);
-        behind.position.set(-0.6, -0.3, -1);
-        this.scene.add(sun, behind, new HemisphereLight(0xffffff, 0x606060, 1.8));
+        this.sun = new DirectionalLight(0xffffff);
+        this.sun.position.set(0.5, 1, 0.4);
+        this.behind = new DirectionalLight(0xffffff);
+        this.behind.position.set(-0.6, -0.3, -1);
+        this.fill = new HemisphereLight(0xffffff);
+        this.scene.add(this.sun, this.behind, this.fill);
 
         this.shape = dartShape();
-        this.material = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.42, metalness: 0.25 });
+        this.material = new MeshStandardMaterial({ side: DoubleSide });
+        this.setSoftness(0);
         this.setCount(0);
+    }
+
+    // softness: 0 to 1
+    setSoftness(softness) {
+        const between = key => CRISP[key] + (SOFT[key] - CRISP[key]) * softness;
+        this.sun.intensity = between('sun');
+        this.behind.intensity = between('behind');
+        this.fill.intensity = between('fill');
+        this.fill.groundColor.lerpColors(CRISP.below, SOFT.below, softness);
+        this.material.roughness = between('roughness');
+        this.material.metalness = between('metalness');
     }
 
     setCount(count) {
