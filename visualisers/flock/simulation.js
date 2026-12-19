@@ -3,6 +3,8 @@
 // Each bird follows three rules, looking only at the birds near it: don't crowd them, head the same way, and stay close.
 // Everything the flock does as a whole comes from those. Two gentle extras keep it interesting: a wandering point that
 // everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
+//
+// The music adds one more push: bass notes swell outwards from the middle, reaching the edges a moment later.
 
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
@@ -13,6 +15,11 @@ const HOMING = 9;
 const ROAMING_DISTANCE = 20; // How far from the wandering point they go before turning back in earnest
 const WANDER_DISTANCE = 12;
 const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't jump ahead
+const BASS_PUSH = 40; // With Bass wave at 100 and Speed at 50
+const WAVE_SECONDS = 0.3; // How long a bass note takes to reach the edge. Much longer and it stops looking in time
+const WAVE_STEPS = 30; // How finely the wave is split between the middle and the edge
+const USUAL_BASS_SECONDS = 1.5; // How long it takes to get used to steady bass
+const EDGE = 1.8; // Where the edge is, compared with the typical distance from the centre
 const CELLS = 16384; // Must be a power of 2
 
 class Flock {
@@ -24,6 +31,9 @@ class Flock {
         this.positions = this.velocities = this.pushes = new Float32Array(0);
         this.resize(0);
         this.firstInCell = new Int32Array(CELLS);
+        this.usualBass = 0;
+        this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
+        this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
     }
 
     // Each array holds x, y, z for the first bird, then the second, and so on. Much faster than an object for each bird
@@ -64,14 +74,35 @@ class Flock {
         return (x * 73856093 ^ y * 19349663 ^ z * 83492791) & (CELLS - 1);
     }
 
-    // spacing: how far apart birds like to be. speed, together and follow: 0 to 100
-    update(elapsed, { spacing, speed, together, follow }) {
+    // Starts the latest bass in the middle, and moves what was already there outwards
+    moveWave(elapsed, bass) {
+        this.usualBass += (bass - this.usualBass) * (1 - Math.exp(-elapsed / USUAL_BASS_SECONDS));
+        // Compared with the usual, so birds go out with a note and come back after it. Otherwise steady bass would
+        // keep pushing, and the flock would stay blown up
+        const swell = bass - this.usualBass;
+        const stepSeconds = WAVE_SECONDS / WAVE_STEPS;
+        this.waveTime += elapsed;
+        const steps = Math.floor(this.waveTime / stepSeconds);
+        this.waveTime -= steps * stepSeconds;
+        const before = this.wave[0];
+        this.wave.copyWithin(steps, 0); // Moves everything along the array by this many places
+        for (let step = 0; step < Math.min(steps, this.wave.length); step++) {
+            this.wave[step] = swell + (before - swell) * step / steps; // Fills the gap smoothly, or the wave would have ridges
+        }
+    }
+
+    // spacing: how far apart birds like to be. speed, together, follow and bassWave: 0 to 100. bass: 0 to 1
+    update(elapsed, { spacing, speed, together, follow, bassWave = 0 }, bass = 0) {
         const seconds = Math.min(elapsed, LONGEST_STEP);
         const sight = spacing * SIGHT;
         const cruising = CRUISING_SPEED * speed / 50;
         const strongest = cruising * 2.2; // Limits how sharply they can turn
         this.time += seconds * speed / 50;
         this.fillCells(sight);
+        this.moveWave(elapsed, bass);
+        const bassPush = BASS_PUSH * bassWave / 100 * speed / 50; // Less for slow birds, or it would throw them about
+        const [centreX, centreY, centreZ] = this.centre;
+        const edge = this.spread * EDGE;
 
         const { positions, velocities, pushes, time } = this;
         const targetX = WANDER_DISTANCE * Math.sin(time * 0.23);
@@ -133,6 +164,15 @@ class Flock {
             const tooStrong = Math.hypot(pushX, pushY, pushZ) / strongest;
             const scale = tooStrong > 1 ? 1 / tooStrong : 1;
             pushes[i] = pushX * scale; pushes[i + 1] = pushY * scale; pushes[i + 2] = pushZ * scale;
+            // Added after the limit, or birds already turning hard would miss the bass
+            if (bassPush > 0) {
+                const outX = x - centreX, outY = y - centreY, outZ = z - centreZ;
+                const out = Math.hypot(outX, outY, outZ) / edge; // 0 in the middle, 1 at the edge
+                const swell = this.wave[Math.min(Math.round(out * WAVE_STEPS), WAVE_STEPS)];
+                // Outwards means little right in the middle, so it builds up over the first quarter of the way
+                const push = bassPush * swell / (Math.max(out, 0.25) * edge);
+                pushes[i] += outX * push; pushes[i + 1] += outY * push; pushes[i + 2] += outZ * push;
+            }
         }
         this.move(seconds, cruising);
     }
@@ -166,4 +206,4 @@ class Flock {
     }
 }
 
-module.exports = { Flock, CRUISING_SPEED };
+module.exports = { Flock, CRUISING_SPEED, EDGE };

@@ -2,7 +2,7 @@ const BaseVisualiser = require('../baseVisualiser');
 const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const colourPicker = require('../../colourPicker');
-const { Flock } = require('./simulation');
+const { Flock, EDGE } = require('./simulation');
 const { Darts, toRgb } = require('./darts.mjs');
 
 const FOLLOW_SECONDS = 0.6; // The camera lags behind the flock, so you can see it move
@@ -12,7 +12,7 @@ function gradientOf(profile) {
     return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
 }
 
-// A flock of paper darts in 3D. Doesn't react to the music yet
+// A flock of paper darts in 3D. The music changes how they fly, not how they look
 class FlockVisualiser extends BaseVisualiser {
     static title = 'Flock';
     static is3d = true;
@@ -36,6 +36,7 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'speed', label: 'Speed', type: 'slider', tab: 'Motion', min: 10, max: 100, step: 5, default: 50 },
             { key: 'together', label: 'Stay together', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
             { key: 'follow', label: 'Follow each other', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
+            { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
         ];
@@ -54,9 +55,9 @@ class FlockVisualiser extends BaseVisualiser {
     }
 
     draw() {
-        const { elapsed } = this.microphone;
+        const { elapsed, bass } = this.microphone;
         const { flock, profile } = this;
-        flock.update(elapsed, profile);
+        flock.update(elapsed, profile, bass.level);
 
         // The gradient dialog swaps the gradient without calling updateControls
         if (this.coloursFrom !== this.gradientArray) {
@@ -75,7 +76,7 @@ class FlockVisualiser extends BaseVisualiser {
     colourOf(bird) {
         const { positions, centre, spread } = this.flock;
         const i = bird * 3;
-        const out = Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) / (spread * 1.8);
+        const out = Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) / (spread * EDGE);
         return this.colours[Math.min(Math.floor(out * this.colours.length), this.colours.length - 1)];
     }
 
