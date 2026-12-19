@@ -114,12 +114,13 @@ export class Darts {
         this.birds.instanceColor.needsUpdate = true;
     }
 
-    // angle: how far round the flock the camera is
-    render([x, y, z], distance, angle) {
+    // angle: how far round the flock the camera is. fade: how much darker birds get further away, 0 to 1
+    render([x, y, z], distance, angle, fade) {
         this.camera.position.set(x + Math.sin(angle) * distance, y + distance * 0.12, z + Math.cos(angle) * distance);
         this.camera.lookAt(x, y, z);
         this.scene.fog.near = distance * 0.8;
-        this.scene.fog.far = distance * 2.4;
+        // Where birds would be completely black. Half the fade puts that twice as far behind the near point
+        this.scene.fog.far = distance * (0.8 + 1.6 / Math.max(fade, 0.0001));
         this.renderer.render(this.scene, this.camera);
     }
 

@@ -43,6 +43,7 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             { key: 'evenLight', label: 'Even light', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'distanceFade', label: 'Distance fade', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 100 },
             { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
         ];
     }
@@ -76,7 +77,7 @@ class FlockVisualiser extends BaseVisualiser {
         const catchUp = 1 - Math.exp(-elapsed / FOLLOW_SECONDS);
         this.lookingAt = this.lookingAt.map((value, axis) => value + (flock.centre[axis] - value) * catchUp);
         this.cameraAngle += profile.orbit * 0.02 * elapsed;
-        this.darts.render(this.lookingAt, profile.distance, this.cameraAngle);
+        this.darts.render(this.lookingAt, profile.distance, this.cameraAngle, profile.distanceFade / 100);
     }
 
     // From one end of the gradient in the middle of the flock to the other at the edges
