@@ -8,8 +8,8 @@
 // Rises in the bass or volume swerve the whole flock left or right, and it swings back as they fade.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
 //
-// Birds also pass on a ripple, used for colour: on each swell the bird at the front lights up, and each bird lights up a
-// moment after it sees a neighbour do so. Like the dark waves that pass through real starling flocks.
+// Birds also pass on a ripple, used for colour: on each swell that swerves the flock, the bird at the front lights up,
+// and each bird lights up a moment after it sees a neighbour do so. Like the dark waves that pass through starling flocks.
 
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
@@ -125,9 +125,11 @@ class Flock {
         // Each swell goes the other way to the last, or the flock would keep leaning to one side
         if (!this.swelling && swell > SWELL_STARTS) {
             this.swelling = true;
-            this.rippleDue = true;
             this.skipped++;
+            // A ripple goes with each swerve, so it skips the same swells
+            this.rippleDue = skip === 0;
             if (skip > 0 && this.skipped > skip && this.turnTime >= BIG_TURN_SECONDS) {
+                this.rippleDue = true;
                 this.skipped = 0;
                 this.turnTime = 0;
                 this.bigTurnSide = -this.bigTurnSide;
