@@ -114,7 +114,6 @@ const appSettings = {
 		if (key === 'transition') {
 			profileLocked = false; // Choosing a time means it should change again
 			restartTransition();
-			panel.refresh();
 		}
 		if (key === 'brightness') {
 			applyBrightness();

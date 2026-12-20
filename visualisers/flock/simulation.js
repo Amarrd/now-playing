@@ -7,6 +7,9 @@
 // The music can change three things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
 // Rises in the bass or volume swerve the whole flock left or right, and it swings back as they fade.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
+//
+// Birds also pass on a ripple, used for colour: on each swell the bird at the front lights up, and each bird lights up a
+// moment after it sees a neighbour do so. Like the dark waves that pass through real starling flocks.
 
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
@@ -33,6 +36,12 @@ const WAVE_STEPS = 30; // How finely the wave is split between the middle and th
 const USUAL_BASS_SECONDS = 1.5; // How long it takes to get used to steady bass
 const EDGE = 1.8; // Where the edge is, compared with the typical distance from the centre
 const CELLS = 16384; // Must be a power of 2
+const RIPPLE_JITTER = 0.6; // How much birds differ in how quickly they pass the ripple on, so its front isn't a perfect sphere
+// How long a bird waits before it can light up again, compared with the time a ripple takes to cross. Any shorter, and a
+// ripple can find its way back round to birds that have recovered, and go on circling the flock
+const RIPPLE_REST = 1;
+const RIPPLE_START = 1;
+const RIPPLE_BODY = 1.2; // The main body of the flock, compared with the typical distance from the centre // Birds this close to the first one, compared with how far they can see, light up with it
 
 // What to multiply by. amount: how much of the range to use, 0 to 1
 function stirred([quietest, fullest], fullness, amount) {
@@ -57,6 +66,8 @@ class Flock {
         this.bigTurnSide = 1;
         this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
+        this.clock = 0; // Seconds, for the ripple
+        this.rippleDue = false;
     }
 
     // Each array holds x, y, z for the first bird, then the second, and so on. Much faster than an object for each bird
@@ -70,6 +81,15 @@ class Flock {
         this.positions = grow(this.positions);
         this.velocities = grow(this.velocities);
         this.pushes = grow(this.pushes); // How each bird is accelerating, which also decides how it banks
+        const litAt = new Float32Array(count).fill(-Infinity); // When each bird last lit up with a ripple, by this.clock
+        litAt.set((this.litAt || litAt).subarray(0, Math.min(before, count)));
+        this.litAt = litAt;
+        const delays = new Float32Array(count); // How slow each bird is to pass the ripple on, compared with the others
+        delays.set((this.delays || delays).subarray(0, Math.min(before, count)));
+        for (let bird = before; bird < count; bird++) {
+            delays[bird] = 1 + (Math.random() - 0.5) * RIPPLE_JITTER;
+        }
+        this.delays = delays;
         this.nextInCell = new Int32Array(count);
         this.count = count;
         for (let i = before * 3; i < count * 3; i += 3) {
@@ -105,6 +125,7 @@ class Flock {
         // Each swell goes the other way to the last, or the flock would keep leaning to one side
         if (!this.swelling && swell > SWELL_STARTS) {
             this.swelling = true;
+            this.rippleDue = true;
             this.skipped++;
             if (skip > 0 && this.skipped > skip && this.turnTime >= BIG_TURN_SECONDS) {
                 this.skipped = 0;
@@ -146,8 +167,49 @@ class Flock {
         }
     }
 
-    // spacing: how far apart birds like to be. swerveSkip: a number of swells. The other settings: 0 to 100. bass, fullness and swell: 0 to 1
-    update(elapsed, { spacing, speed: usualSpeed, together, follow, stir = 0, swerve = 0, swerveSkip = 0, bassWave = 0 }, { bass = 0, fullness = 0, swell = 0 } = {}) {
+    // Lights up the bird furthest ahead, along the way the flock is heading, and the birds right beside it. Only from the
+    // main body of the flock: a straggler out in front has no one near it to pass the ripple on to
+    startRipple(sight) {
+        const { positions, velocities, centre } = this;
+        let headX = 0, headY = 0, headZ = 0;
+        for (let i = 0; i < this.count * 3; i += 3) {
+            headX += velocities[i]; headY += velocities[i + 1]; headZ += velocities[i + 2];
+        }
+        let front = -1, furthest = -Infinity;
+        const body = this.spread * RIPPLE_BODY;
+        for (let bird = 0; bird < this.count; bird++) {
+            const i = bird * 3;
+            if (Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) > body) {
+                continue;
+            }
+            const ahead = (positions[i] - centre[0]) * headX + (positions[i + 1] - centre[1]) * headY + (positions[i + 2] - centre[2]) * headZ;
+            if (ahead > furthest) {
+                furthest = ahead;
+                front = bird;
+            }
+        }
+        if (front === -1) {
+            return;
+        }
+        const f = front * 3;
+        const reach = sight * RIPPLE_START;
+        for (let bird = 0; bird < this.count; bird++) {
+            const i = bird * 3;
+            if (Math.hypot(positions[i] - positions[f], positions[i + 1] - positions[f + 1], positions[i + 2] - positions[f + 2]) <= reach) {
+                this.litAt[bird] = this.clock;
+            }
+        }
+    }
+
+    // How long a bird waits, on average, after seeing a neighbour light up. rippleSeconds: how long a ripple takes to cross
+    // the flock. Each wait covers about one bird's sight, as the furthest neighbour it can see sets how far the ripple jumps
+    rippleDelay(rippleSeconds, sight) {
+        return rippleSeconds * sight / (2 * this.spread * EDGE);
+    }
+
+    // spacing: how far apart birds like to be. swerveSkip: a number of swells. rippleSeconds: how long a ripple takes to
+    // cross the flock, or 0 for none. The other settings: 0 to 100. bass, fullness and swell: 0 to 1
+    update(elapsed, { spacing, speed: usualSpeed, together, follow, stir = 0, swerve = 0, swerveSkip = 0, bassWave = 0, rippleSeconds = 0 }, { bass = 0, fullness = 0, swell = 0 } = {}) {
         const faster = stirred(SPEED_RANGE, fullness, stir / 100);
         const speed = usualSpeed * faster;
         const wind = WIND * stirred(WIND_RANGE, fullness, stir / 100);
@@ -160,6 +222,14 @@ class Flock {
         this.fillCells(sight);
         this.moveWave(elapsed, bass);
         const turning = this.updateSwerve(seconds, swell, swerve / 100, swerveSkip);
+        this.clock += seconds;
+        const rippling = rippleSeconds > 0;
+        if (this.rippleDue && rippling) {
+            this.startRipple(sight);
+        }
+        this.rippleDue = false;
+        const rippleDelay = this.rippleDelay(rippleSeconds, sight);
+        const { litAt, delays, clock } = this;
         const bassPush = BASS_PUSH * bassWave / 100 * speed / 50; // Less for slow birds, or it would throw them about
         const [centreX, centreY, centreZ] = this.centre;
         const edge = this.spread * EDGE;
@@ -178,6 +248,11 @@ class Flock {
             let sumX = 0, sumY = 0, sumZ = 0; // Where the neighbours are, from here
             let headX = 0, headY = 0, headZ = 0; // Where they're going
             let awayX = 0, awayY = 0, awayZ = 0;
+            // A bird lights up once a neighbour has been lit for its delay, unless it lit up itself not long ago
+            const delay = rippleDelay * delays[bird];
+            const ready = rippling && clock - litAt[bird] > rippleSeconds * RIPPLE_REST;
+            const catchWindow = Math.max(delay, seconds * 2); // At least two frames, so a slow frame can't miss it
+            let catches = false;
 
             // Starts from a random cell. Otherwise, in a crowd, birds would always notice the ones on the same side
             const start = Math.floor(Math.random() * 27);
@@ -193,6 +268,11 @@ class Flock {
                         continue;
                     }
                     seen++;
+                    if (ready) {
+                        const lit = clock - litAt[other];
+                        // Not too long ago either, or one lit at the far end of the last ripple would set it off again
+                        catches ||= lit >= delay && lit < delay + catchWindow;
+                    }
                     sumX += dx; sumY += dy; sumZ += dz;
                     headX += velocities[o]; headY += velocities[o + 1]; headZ += velocities[o + 2];
                     if (distance < spacing) {
@@ -200,6 +280,10 @@ class Flock {
                         awayX -= dx * crowding; awayY -= dy * crowding; awayZ -= dz * crowding;
                     }
                 }
+            }
+
+            if (catches) {
+                litAt[bird] = clock;
             }
 
             // In a crowd only some cells get looked in, so allow for the birds that weren't seen

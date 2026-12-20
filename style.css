@@ -477,6 +477,37 @@ body {
     flex: 0 1 320px;
     min-height: 56px;
     overflow-y: auto;
+    /* The scroll bar sits in the panel's padding, so the controls line up with the header and footer and don't move
+       when a tab needs to scroll. Room is always kept for it: 12px out, less the 8px bar, leaves 4px from the edge */
+    scrollbar-gutter: stable;
+    margin-right: -12px;
+    padding-right: 4px;
+}
+
+/* Slim and tinted like the panel. Chrome's own scroll bar settings, which give it a known width on every system */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--panel-border);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+/* Browsers without those, such as Firefox */
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--panel-border) transparent;
+    }
 }
 
 .panel-footer {

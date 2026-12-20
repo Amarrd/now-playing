@@ -47,7 +47,10 @@ class Panel {
 
     createRows(source, area) {
         return source.settings.map(setting => {
-            const control = createControl(setting, value => source.set(setting.key, value));
+            const control = createControl(setting, value => {
+                source.set(setting.key, value);
+                this.refresh(); // A change can show or hide other controls
+            });
             const row = { control, source, setting, area, tab: area === 'tabs' ? setting.tab || DEFAULT_TAB : null };
             control.element.addEventListener('pointerdown', () => this.focus(row));
             return row;

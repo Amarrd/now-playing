@@ -2,7 +2,8 @@
 
 import {
     BufferGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Fog,
-    HemisphereLight, InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer,
+    HemisphereLight, InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, PerspectiveCamera, Scene, SRGBColorSpace,
+    WebGLRenderer,
 } from 'three';
 
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
@@ -153,6 +154,16 @@ export class Darts {
         this.renderer.dispose();
         this.renderer.forceContextLoss(); // Browsers only allow a few of these at once
     }
+}
+
+const converter = new Color();
+
+// Writes [red, green, blue] into rgb, as the graphics card wants it. hue: in degrees. saturation and lightness: 0 to 1
+export function hslToRgb(hue, saturation, lightness, rgb) {
+    // In the same colour space as hex colours, or they'd come out paler
+    converter.setHSL((hue / 360 % 1 + 1) % 1, saturation, lightness, SRGBColorSpace);
+    rgb[0] = converter.r; rgb[1] = converter.g; rgb[2] = converter.b;
+    return rgb;
 }
 
 // [red, green, blue], as the graphics card wants it
