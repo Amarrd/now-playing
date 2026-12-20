@@ -4,8 +4,8 @@ const iro = require('@jaames/iro');
 const colourPicker = require('../../colourPicker');
 const { Flock, EDGE } = require('./simulation');
 const Swell = require('./swell');
-const SwellColour = require('./swellColour');
-const { Darts, toRgb } = require('./darts.mjs');
+const BirdColours = require('./birdColours');
+const { Darts, toRgb, toHsl } = require('./darts.mjs');
 
 const FOLLOW_SECONDS = 0.6; // The camera lags behind the flock, so you can see it move
 const GRADIENT_STEPS = 500;
@@ -18,7 +18,12 @@ function gradientOf(profile) {
     return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
 }
 
-// A flock of paper darts in 3D. The music changes how they fly, not how they look
+// Colour by swell or ripple, starting from the Hue setting. Otherwise the colours come from the gradient
+function isFromHue(profile) {
+    return profile.colourBy !== 'gradient' && profile.baseColour === 'hue';
+}
+
+// A flock of paper darts in 3D. The music changes how they fly, and can change their colour (see birdColours.js)
 class FlockVisualiser extends BaseVisualiser {
     static title = 'Flock';
     static is3d = true;
@@ -27,7 +32,7 @@ class FlockVisualiser extends BaseVisualiser {
         super(require('./defaultProfiles.json'), audioPromise);
         this.flock = new Flock();
         this.swell = new Swell();
-        this.swellColour = new SwellColour();
+        this.birdColours = new BirdColours();
         this.darts = new Darts(this.canvas);
         this.darts.resize(window.innerWidth, window.innerHeight);
         this.lookingAt = [0, 0, 0];
@@ -54,8 +59,12 @@ class FlockVisualiser extends BaseVisualiser {
                 options: [{ value: 'gradient', label: 'Gradient' }, { value: 'swell', label: 'Swell' }, { value: 'ripple', label: 'Ripple' }],
             },
             // visible() is only called later, by the panel, so it can use this.profile
-            { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', visible: () => this.colourBy === 'gradient', run: () => colourPicker.createColourGradientPicker(this) },
-            { key: 'hue', label: 'Hue', type: 'hue', tab: 'Colour', visible: () => this.colourBy !== 'gradient', default: 20 },
+            {
+                key: 'baseColour', label: 'Base colour', type: 'choice', tab: 'Colour', visible: () => this.colourBy !== 'gradient', default: 'hue',
+                options: [{ value: 'hue', label: 'Hue' }, { value: 'gradient', label: 'Gradient' }],
+            },
+            { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', visible: () => !this.fromHue, run: () => colourPicker.createColourGradientPicker(this) },
+            { key: 'hue', label: 'Hue', type: 'hue', tab: 'Colour', visible: () => this.fromHue, default: 20 },
             { key: 'hueShift', label: 'Hue shift', type: 'slider', tab: 'Colour', visible: () => this.colourBy !== 'gradient', min: -360, max: 360, step: 5, default: 90 },
             { key: 'variation', label: 'Variation', type: 'slider', tab: 'Colour', visible: () => this.colourBy === 'swell', min: 0, max: 100, step: 5, default: 50 },
             {
@@ -84,6 +93,11 @@ class FlockVisualiser extends BaseVisualiser {
         return this.profile.colourBy;
     }
 
+    // Whether the birds' resting colour is the Hue setting, not the gradient
+    get fromHue() {
+        return isFromHue(this.profile);
+    }
+
     updateControls() {
         this.gradientArray = gradientOf(this.profile);
         this.darts.setLights(this.profile.softness / 100, this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);
@@ -95,7 +109,7 @@ class FlockVisualiser extends BaseVisualiser {
 
     getProfileHue(index = this.profileIndex) {
         const profile = this.profiles[index];
-        if (profile.colourBy !== 'gradient') {
+        if (isFromHue(profile)) {
             return profile.hue + profile.hueShift / 2; // The middle of the range, like Flow Field
         }
         return new iro.Color(gradientOf(this.profiles[index])[GRADIENT_STEPS / 2]).hue;
@@ -105,7 +119,7 @@ class FlockVisualiser extends BaseVisualiser {
         const { elapsed, bass, fullness } = this.microphone;
         const { flock, profile } = this;
         this.swell.update(elapsed, bass.level, this.microphone.getVolume());
-        this.swellColour.update(elapsed, this.swell.level, flock.count, profile.variation / 100);
+        this.birdColours.update(elapsed, this.swell.level, flock.count, profile.variation / 100);
         const rippleSeconds = this.colourBy === 'ripple' ? profile.rippleTime : 0;
         flock.update(elapsed, { ...profile, rippleSeconds }, { bass: bass.level, fullness: fullness.level, swell: this.swell.level });
 
@@ -113,10 +127,11 @@ class FlockVisualiser extends BaseVisualiser {
         if (this.coloursFrom !== this.gradientArray) {
             this.coloursFrom = this.gradientArray;
             this.colours = this.gradientArray.map(toRgb);
+            this.gradientHsl = this.gradientArray.map(toHsl);
         }
         const colourOf = {
             gradient: bird => this.colourOf(bird),
-            swell: bird => this.swellColour.colourOf(bird, profile.hue, profile.hueShift),
+            swell: bird => this.birdColours.swellColourOf(bird, profile.hue, profile.hueShift, this.fromHue ? null : this.gradientHsl, this.placeOf(bird)),
             ripple: bird => this.rippleColourOf(bird),
         }[this.colourBy];
         this.darts.place(flock, profile.birdSize, elapsed, colourOf);
@@ -127,19 +142,23 @@ class FlockVisualiser extends BaseVisualiser {
         this.darts.render(this.lookingAt, profile.distance, this.cameraAngle, profile.distanceFade / 100);
     }
 
-    // Hue + hue shift as the ripple reaches a bird, easing back to the hue over the fade time
+    // Shifted by the hue shift as the ripple reaches a bird, easing back to its resting colour over the fade time
     rippleColourOf(bird) {
         const { hue, hueShift, fade } = this.profile;
         const left = Math.max(1 - (this.flock.clock - this.flock.litAt[bird]) / fade, 0);
-        return this.swellColour.paint(bird, hue + left * left * hueShift);
+        return this.birdColours.paint(bird, left * left * hueShift, hue, this.fromHue ? null : this.gradientHsl, this.placeOf(bird));
     }
 
     // From one end of the gradient in the middle of the flock to the other at the edges
     colourOf(bird) {
+        return this.colours[Math.min(Math.floor(this.placeOf(bird) * this.colours.length), this.colours.length - 1)];
+    }
+
+    // Where a bird is along the gradient: 0 in the middle of the flock, and 1 at the edge or beyond
+    placeOf(bird) {
         const { positions, centre, spread } = this.flock;
         const i = bird * 3;
-        const out = Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) / (spread * EDGE);
-        return this.colours[Math.min(Math.floor(out * this.colours.length), this.colours.length - 1)];
+        return Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) / (spread * EDGE);
     }
 
     resize() {

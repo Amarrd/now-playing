@@ -166,6 +166,12 @@ export function hslToRgb(hue, saturation, lightness, rgb) {
     return rgb;
 }
 
+// [hue in degrees, saturation, lightness], in the same colour space as hslToRgb
+export function toHsl(hex) {
+    const { h, s, l } = new Color(hex).getHSL({}, SRGBColorSpace);
+    return [h * 360, s, l];
+}
+
 // [red, green, blue], as the graphics card wants it
 export function toRgb(hex) {
     return new Color(hex).toArray();
