@@ -8,12 +8,14 @@ import {
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
 const LIFT = 14; // Stronger keeps birds more level in turns
 
-// The lighting with Even light at 0, and at 100. Mostly light from all round, as the flock turns together: with a strong
-// sun, or shiny wings, all of it blinks at once. Completely even light has no shadows, but doesn't show the birds' shape.
-// sun, behind and fill are brightnesses. below: the colour of the fill from underneath, which is darker at 0
-const SHADED = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8) };
+// The lighting with Soft light at 0, and at 100. With a strong sun and shiny wings, the whole flock blinks when it turns
+// together. Softer light comes mostly from all round, so birds look much the same whichever way they face.
+// sun, behind and fill are brightnesses. below: the colour of the fill from underneath. roughness: 1 is matt, with no glints
+const CRISP = { sun: 4.5, behind: 2.5, fill: 1.8, below: new Color(0x606060), roughness: 0.42, metalness: 0.25 };
+const SOFT = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8), roughness: 1, metalness: 0 };
+// What Even light at 100 changes that to. It has no shadows, but doesn't show the birds' shape
 const EVEN = { sun: 0, behind: 0, fill: 2.7, below: new Color(0xffffff) };
-// Extra lights for the sides left in shadow, and how bright they are when they're on. Even light doesn't change these
+// Extra lights for the sides left in shadow, and how bright they are when they're on. Soft light and Even light don't change these
 const EXTRA = { front: 1, left: 1, right: 1, under: 2 };
 
 // A folded paper dart pointing along z: two long wings meeting in a shallow V
@@ -27,6 +29,11 @@ function dartShape() {
     shape.setAttribute('position', new Float32BufferAttribute([...nose, ...left, ...tail, ...nose, ...tail, ...right], 3));
     shape.computeVertexNormals();
     return shape;
+}
+
+// amount: 0 gives from, 1 gives to
+function mix(from, to, amount) {
+    return from + (to - from) * amount;
 }
 
 export class Darts {
@@ -54,17 +61,19 @@ export class Darts {
         this.scene.add(...Object.values(this.lights));
 
         this.shape = dartShape();
-        this.material = new MeshStandardMaterial({ side: DoubleSide, roughness: 1, metalness: 0 });
+        this.material = new MeshStandardMaterial({ side: DoubleSide });
         this.setCount(0);
     }
 
-    // evenness: 0 to 1. isOn(name) says whether each light is on
-    setLights(evenness, isOn) {
+    // softness and evenness: 0 to 1. isOn(name) says whether each light is on
+    setLights(softness, evenness, isOn) {
         for (const [name, light] of Object.entries(this.lights)) {
-            const brightness = EXTRA[name] ?? SHADED[name] + (EVEN[name] - SHADED[name]) * evenness;
+            const brightness = EXTRA[name] ?? mix(mix(CRISP[name], SOFT[name], softness), EVEN[name], evenness);
             light.intensity = isOn(name) ? brightness : 0; // Removing it instead would cause a pause, to rebuild the shaders
         }
-        this.lights.fill.groundColor.lerpColors(SHADED.below, EVEN.below, evenness);
+        this.lights.fill.groundColor.lerpColors(CRISP.below, SOFT.below, softness).lerp(EVEN.below, evenness);
+        this.material.roughness = mix(CRISP.roughness, SOFT.roughness, softness);
+        this.material.metalness = mix(CRISP.metalness, SOFT.metalness, softness);
     }
 
     setCount(count) {

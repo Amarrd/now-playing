@@ -55,6 +55,8 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'fillLight', label: 'All round', type: 'toggle', tab: 'Lights', default: true },
             { key: 'sunLight', label: 'Sun', type: 'toggle', tab: 'Lights', default: true },
             { key: 'backLight', label: 'From behind', type: 'toggle', tab: 'Lights', default: true },
+            // Not softLight, its key before it was removed for a while: profiles saved back then would bring back old values
+            { key: 'softness', label: 'Soft light', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 100 },
             { key: 'evenLight', label: 'Even light', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 0 },
             { key: 'distanceFade', label: 'Distance fade', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 100 },
         ];
@@ -62,7 +64,7 @@ class FlockVisualiser extends BaseVisualiser {
 
     updateControls() {
         this.gradientArray = gradientOf(this.profile);
-        this.darts.setLights(this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);
+        this.darts.setLights(this.profile.softness / 100, this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);
         if (this.flock.count !== this.profile.birds) {
             this.flock.resize(this.profile.birds);
             this.darts.setCount(this.profile.birds);
