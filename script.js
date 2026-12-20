@@ -1,6 +1,7 @@
 const audioEncoder = require('audio-encoder');
 const acrCloud = require('./acrCloud')
 const visualisers = require('./visualisers');
+const BaseVisualiser = require('./visualisers/baseVisualiser');
 const utils = require('./utils');
 const synthAudio = require('./synthAudio');
 const levelMeter = require('./levelMeter');
@@ -32,7 +33,7 @@ var panel;
 var transitionTimer;
 var profileLocked = false; // Stops the timed profile changes for now. Not saved, so it's off again next time
 
-function startVisualiser() {
+function startVisualiser(showName = true) {
 	currentVisualiser = new visualisers[visualiserIndex](audioPromise);
 	panel.show({
 		header: visualiserPicker(),
@@ -40,7 +41,7 @@ function startVisualiser() {
 		footer: profilePicker(currentVisualiser),
 	});
 	// The panel's header already shows the name
-	if (!panel.isOpen) {
+	if (showName && !panel.isOpen) {
 		utils.showTitle(currentVisualiser.name);
 	}
 	restartTransition();
@@ -78,6 +79,7 @@ function profilePicker(visualiser) {
 const appValues = {
 	autoIdentify: true,
 	transition: 1, // Minutes
+	shuffle: false,
 	brightness: Number(localStorage.getItem('brightness')) || 100, // It used to be saved on its own
 	miniMenu: false,
 	...JSON.parse(localStorage.getItem('appSettings')), // Replaces the defaults above. Adds nothing if none are saved yet
@@ -91,6 +93,7 @@ const appSettings = {
 			key: 'transition', label: 'Change profile', type: 'notches', tab: 'General', stops: [0, 0.5, 1, 2, 5],
 			format: minutes => profileLocked ? 'Locked' : minutes === 0 ? 'Off' : `${minutes} min`,
 		},
+		{ key: 'shuffle', label: 'Shuffle visualisers', type: 'toggle', tab: 'General', visible: () => appValues.transition > 0 },
 		// Stops short of 0, which would look like the app had stopped working
 		{ key: 'brightness', label: 'Brightness', type: 'slider', tab: 'General', min: 10, max: 100, step: 5, format: percent => `${percent}%` },
 		{ key: 'miniMenu', label: 'Mini menu', type: 'toggle', tab: 'General' },
@@ -180,11 +183,11 @@ function identifyWhenPlaying() {
 	}
 }
 
-function selectVisualiser(index) {
+function selectVisualiser(index, showName) {
 	visualiserIndex = index;
 	localStorage.setItem('currentVisualiser', index);
 	currentVisualiser.teardown();
-	startVisualiser();
+	startVisualiser(showName);
 }
 
 function selectProfile(index) {
@@ -223,6 +226,18 @@ function nextProfile(direction) {
 	selectProfile(step(currentVisualiser.profileIndex, direction, currentVisualiser.profiles.length));
 }
 
+// A different one from the current one, picked at random. Stays put if it's the only one
+function randomOther(index, length) {
+	return length > 1 ? step(index, 1 + Math.floor(Math.random() * (length - 1)), length) : index;
+}
+
+// Always a different visualiser, then one of its profiles other than the one it last showed.
+// Doesn't show the name, which would be distracting every time
+function shuffle() {
+	selectVisualiser(randomOther(visualiserIndex, visualisers.length), false);
+	selectProfile(randomOther(currentVisualiser.profileIndex, currentVisualiser.profiles.length));
+}
+
 // Starts counting from now, so a profile always gets its full time
 function restartTransition() {
 	clearTimeout(transitionTimer);
@@ -231,6 +246,8 @@ function restartTransition() {
 			// Don't change profile while its settings are being edited
 			if (panel.isOpen) {
 				restartTransition();
+			} else if (appValues.shuffle) {
+				shuffle();
 			} else {
 				nextProfile(1);
 			}
@@ -601,6 +618,6 @@ window.addEventListener('load', () => {
 	applyMiniMenu();
 	startVisualiser();
 	startAutoIdentify();
-	updates.start(() => utils.hasUnsavedChanges(currentVisualiser));
+	updates.start(() => BaseVisualiser.hasUnsavedChanges());
 	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');
 });

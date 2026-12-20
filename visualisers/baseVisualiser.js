@@ -5,6 +5,9 @@ const SAME_CHANGE_MS = 1000; // Changes to one setting closer together than this
 const MOST_UNDO_STEPS = 50;
 const RESET = 'reset';
 
+// The profiles of each visualiser shown so far, by name. Kept when switching, so unsaved changes are still there on the way back
+const opened = {};
+
 // Shared setup, frame loop and teardown for every visualiser.
 // Subclasses must provide a static title, draw() and getProfileHue(), and call start() at the end of their constructor.
 // Most will also list their settings, which become controls in the panel (see panel.js).
@@ -14,10 +17,21 @@ class BaseVisualiser {
         this.name = this.constructor.title;
         // Copies, because require() returns the same array each time and profiles are edited in place
         this.defaultProfiles = defaultProfiles.map(profile => ({ ...this.settingDefaults(), ...structuredClone(profile) }));
-        this.profiles = utils.loadProfiles(this);
+        if (!opened[this.name]) {
+            const profiles = utils.loadProfiles(this);
+            opened[this.name] = {
+                name: this.name,
+                defaultProfiles: this.defaultProfiles,
+                profiles,
+                undoSteps: profiles.map(() => []), // Separate for each profile, oldest first
+            };
+        }
+        this.profiles = opened[this.name].profiles;
+        this.undoSteps = opened[this.name].undoSteps;
         this.profileIndex = Number(localStorage.getItem(`${this.name}-profileIndex`)) || 0;
-
-        this.undoSteps = this.profiles.map(() => []); // Separate for each profile, oldest first
+        if (!this.profiles[this.profileIndex]) {
+            this.profileIndex = 0; // The one showing last time has been removed
+        }
 
         this.canvas = this.freshCanvas();
         // 3D visualisers leave ctx out and set up their own drawing, as a canvas can only ever be one or the other
@@ -31,6 +45,11 @@ class BaseVisualiser {
         // Kept so teardown can remove the same function it added
         this.resizeListener = () => this.resize();
         window.addEventListener('resize', this.resizeListener);
+    }
+
+    // For every visualiser shown so far, not just the current one
+    static hasUnsavedChanges() {
+        return Object.values(opened).some(utils.hasUnsavedChanges);
     }
 
     // Replaces the last visualiser's canvas, which may have been used for the other kind of drawing
