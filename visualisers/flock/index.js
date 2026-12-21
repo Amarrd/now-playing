@@ -16,6 +16,8 @@ const LIGHT_KEYS = {
     fill: 'fillLight', sun: 'sunLight', behind: 'backLight', front: 'frontLight', left: 'leftLight', right: 'rightLight', under: 'underLight',
 };
 
+const percent = value => `${value}%`;
+
 function gradientOf(profile) {
     return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
 }
@@ -70,6 +72,20 @@ class FlockVisualiser extends BaseVisualiser {
                 key: 'fade', label: 'Ripple fade', type: 'slider', tab: 'Colour', visible: () => this.rippling,
                 min: 0.1, max: 2, step: 0.05, default: 0.4, format: seconds => `${seconds} s`,
             },
+            { key: 'backgroundHue', label: 'Background hue', type: 'hue', tab: 'Colour', default: 220 },
+            {
+                key: 'backgroundSaturation', label: 'Background saturation', type: 'slider', tab: 'Colour', min: 0, max: 100, step: 5, default: 60,
+                format: percent, background: () => this.backgroundRange([0, 50], [100, 50]),
+            },
+            // Black by default. The hue and saturation still colour the reflections
+            {
+                key: 'backgroundLightness', label: 'Background lightness', type: 'slider', tab: 'Colour', min: 0, max: 100, default: 0,
+                format: percent, background: () => this.backgroundRange([null, 0], [null, 50], [null, 100]),
+            },
+            { key: 'shading', label: 'Nose to tail shading', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'variation', label: 'Lightness variation', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'roughness', label: 'Roughness', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 100 },
+            { key: 'metalness', label: 'Metalness', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 0 },
             { key: 'underLight', label: 'From below', type: 'toggle', tab: 'Lights', default: false },
             { key: 'frontLight', label: 'From the camera', type: 'toggle', tab: 'Lights', default: false },
             { key: 'leftLight', label: 'From the left', type: 'toggle', tab: 'Lights', default: false },
@@ -80,8 +96,17 @@ class FlockVisualiser extends BaseVisualiser {
             // Not softLight, its key before it was removed for a while: profiles saved back then would bring back old values
             { key: 'softness', label: 'Soft light', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 100 },
             { key: 'evenLight', label: 'Even light', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 0 },
+            { key: 'reflections', label: 'Reflections', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 0 },
             { key: 'distanceFade', label: 'Distance fade', type: 'slider', tab: 'Lights', min: 0, max: 100, step: 5, default: 100 },
         ];
+    }
+
+    // How a slider's bar is coloured: the background's hue going through these [saturation, lightness] pairs. A null saturation
+    // is the current one
+    backgroundRange(...stops) {
+        const { backgroundHue, backgroundSaturation } = this.profile;
+        const colours = stops.map(([saturation, lightness]) => `hsl(${backgroundHue}, ${saturation ?? backgroundSaturation}%, ${lightness}%)`);
+        return `linear-gradient(to right, ${colours.join(', ')})`;
     }
 
     // A ripple that doesn't change the hue wouldn't show, so 0 turns it off
@@ -97,6 +122,10 @@ class FlockVisualiser extends BaseVisualiser {
     updateControls() {
         this.gradientArray = gradientOf(this.profile);
         this.darts.setLights(this.profile.softness / 100, this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);
+        this.darts.setMaterial(this.profile.roughness / 100, this.profile.metalness / 100);
+        this.darts.setShading(this.profile.shading / 100);
+        const { backgroundHue, backgroundSaturation, backgroundLightness, reflections } = this.profile;
+        this.darts.setBackground(backgroundHue, backgroundSaturation / 100, backgroundLightness / 100, reflections / 100);
         if (this.flock.count !== this.profile.birds) {
             this.flock.resize(this.profile.birds);
             this.darts.setCount(this.profile.birds);
@@ -124,7 +153,7 @@ class FlockVisualiser extends BaseVisualiser {
             this.colours = this.gradientArray.map(toRgb);
             this.gradientHsl = this.gradientArray.map(toHsl);
         }
-        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird));
+        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird), profile.variation / 100);
 
         const catchUp = 1 - Math.exp(-elapsed / FOLLOW_SECONDS);
         this.lookingAt = this.lookingAt.map((value, axis) => value + (flock.centre[axis] - value) * catchUp);

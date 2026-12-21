@@ -29,6 +29,8 @@ Press 'L' to show or hide an input level meter, for setting the gain of whatever
 
 Press 'B' to show or hide a bass monitor, comparing the bass in the music with the level that Flow Field's Bass thickness and Bass curve and Flock's Bass wave follow, and when it thinks new notes start.
 
+Press 'P' to show or hide a performance bar: frames a second, a graph of the last 4 seconds with late frames in orange, the slowest frame in that time, how long the app's own code takes each frame, and the size being drawn. A low frame rate with a low code time means the graphics card can't keep up, so try a smaller window. A high code time means the processor can't, so try fewer birds or particles.
+
 Press 'N' to turn volume normalising on or off (on by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
 
 Access credentials, saved profiles and app-wide settings are stored in your browser's local storage.

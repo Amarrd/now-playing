@@ -41,6 +41,7 @@ class BaseVisualiser {
 
         this.microphone = new Microphone.Microphone(audioPromise);
         this.active = true;
+        this.frameMs = 0; // How long our code took on the last frame, for the performance bar. Leaves out the graphics card
 
         // Kept so teardown can remove the same function it added
         this.resizeListener = () => this.resize();
@@ -157,8 +158,10 @@ class BaseVisualiser {
             return;
         }
         if (this.microphone.initialised) {
+            const start = performance.now();
             this.microphone.update();
             this.draw();
+            this.frameMs = performance.now() - start;
         }
         requestAnimationFrame(() => this.animate());
     }

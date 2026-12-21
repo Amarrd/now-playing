@@ -400,7 +400,7 @@ body {
     top: 50%;
     right: 24px;
     transform: translate(16px, -50%);
-    width: min(440px, calc(100vw - 48px));
+    width: min(490px, calc(100vw - 48px));
     max-height: calc(100vh - 48px);
     display: flex;
     flex-direction: column;
@@ -786,4 +786,36 @@ body {
     height: 4px;
     margin-right: 8px;
     vertical-align: middle;
+}
+
+.performanceBar {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    max-width: calc(100vw - 48px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    background-color: rgba(0, 0, 0, 0.8);
+    color: white;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.performanceBar canvas {
+    position: static;
+    width: 160px;
+    height: 32px;
+    background: none;
+}
+
+.performanceBar-fps {
+    min-width: 60px;
+    font-weight: bold;
 }

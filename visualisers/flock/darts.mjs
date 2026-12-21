@@ -1,7 +1,8 @@
 // Draws the flock in 3D. The only file that uses Three.js, which needs import rather than require.
 
 import {
-    BufferGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Fog,
+    BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, EquirectangularReflectionMapping,
+    Float32BufferAttribute, Fog,
     HemisphereLight, InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, PerspectiveCamera, Scene, SRGBColorSpace,
     WebGLRenderer,
 } from 'three';
@@ -9,15 +10,23 @@ import {
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
 const LIFT = 14; // Stronger keeps birds more level in turns
 
-// The lighting with Soft light at 0, and at 100. With a strong sun and shiny wings, the whole flock blinks when it turns
-// together. Softer light comes mostly from all round, so birds look much the same whichever way they face.
-// sun, behind and fill are brightnesses. below: the colour of the fill from underneath. roughness: 1 is matt, with no glints
-const CRISP = { sun: 4.5, behind: 2.5, fill: 1.8, below: new Color(0x606060), roughness: 0.42, metalness: 0.25 };
-const SOFT = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8), roughness: 1, metalness: 0 };
+// The lighting with Soft light at 0, and at 100. With a strong sun, the whole flock blinks when it turns together.
+// Softer light comes mostly from all round, so birds look much the same whichever way they face.
+// sun, behind and fill are brightnesses. below: the colour of the fill from underneath
+const CRISP = { sun: 4.5, behind: 2.5, fill: 1.8, below: new Color(0x606060) };
+const SOFT = { sun: 0.7, behind: 0.45, fill: 3.2, below: new Color(0xa8a8a8) };
 // What Even light at 100 changes that to. It has no shadows, but doesn't show the birds' shape
 const EVEN = { sun: 0, behind: 0, fill: 2.7, below: new Color(0xffffff) };
 // Extra lights for the sides left in shadow, and how bright they are when they're on. Soft light and Even light don't change these
 const EXTRA = { front: 1, left: 1, right: 1, under: 2 };
+
+// The surroundings that shiny wings reflect: a gradient from straight down to straight up, as lightnesses. Lighter above, so
+// wings change shade as they turn. A lighter background raises them, as nothing reflected is darker than the background
+const BELOW = 0.05;
+const ABOVE = 0.85;
+const SURROUNDINGS_HEIGHT = 128; // In pixels. Three.js needs it twice as wide, and works out how sharp reflections are from the size
+
+const MOST_VARIATION = 0.8; // With Lightness variation at 100, birds go from this much darker than their colour to this much brighter
 
 // A folded paper dart pointing along z: two long wings meeting in a shallow V
 function dartShape() {
@@ -28,6 +37,8 @@ function dartShape() {
     const shape = new BufferGeometry();
     // Corners aren't shared between the wings, so each wing is flat and catches the light on its own
     shape.setAttribute('position', new Float32BufferAttribute([...nose, ...left, ...tail, ...nose, ...tail, ...right], 3));
+    // Painted on, and multiplied by the bird's colour. White leaves it as it is (see setShading)
+    shape.setAttribute('color', new Float32BufferAttribute(new Array(shape.attributes.position.array.length).fill(1), 3));
     shape.computeVertexNormals();
     return shape;
 }
@@ -37,12 +48,23 @@ function mix(from, to, amount) {
     return from + (to - from) * amount;
 }
 
+// An image of the surroundings in every direction, like a map of the world. Never shown, only reflected
+function surroundingsImage() {
+    const width = SURROUNDINGS_HEIGHT * 2;
+    const image = new DataTexture(new Uint8Array(width * SURROUNDINGS_HEIGHT * 4), width, SURROUNDINGS_HEIGHT);
+    image.mapping = EquirectangularReflectionMapping;
+    image.colorSpace = SRGBColorSpace;
+    return image;
+}
+
 export class Darts {
     constructor(canvas) {
         this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         this.scene = new Scene();
         this.scene.background = new Color(0x000000);
-        this.scene.fog = new Fog(0x000000, 1, 100); // Birds further away are darker, which shows the depth
+        this.scene.fog = new Fog(0x000000, 1, 100); // Birds further away fade into the background, which shows the depth
+        this.surroundings = surroundingsImage();
+        this.scene.environment = this.surroundings; // Always there, as adding it later would cause a pause, to rebuild the shaders
         this.camera = new PerspectiveCamera(45, 1, 0.5, 400);
 
         // Only the direction a light comes from matters, not how far away it is. front, left and right are placed in render,
@@ -62,7 +84,7 @@ export class Darts {
         this.scene.add(...Object.values(this.lights));
 
         this.shape = dartShape();
-        this.material = new MeshStandardMaterial({ side: DoubleSide });
+        this.material = new MeshStandardMaterial({ side: DoubleSide, vertexColors: true });
         this.setCount(0);
     }
 
@@ -73,8 +95,58 @@ export class Darts {
             light.intensity = isOn(name) ? brightness : 0; // Removing it instead would cause a pause, to rebuild the shaders
         }
         this.lights.fill.groundColor.lerpColors(CRISP.below, SOFT.below, softness).lerp(EVEN.below, evenness);
-        this.material.roughness = mix(CRISP.roughness, SOFT.roughness, softness);
-        this.material.metalness = mix(CRISP.metalness, SOFT.metalness, softness);
+    }
+
+    // What the wings are made of, both 0 to 1. roughness: 1 is matt, with no glints. metalness: 1 only reflects the lights, tinted
+    // by the bird's colour, so it's dark wherever there's no glint
+    setMaterial(roughness, metalness) {
+        this.material.roughness = roughness;
+        this.material.metalness = metalness;
+    }
+
+    // Fades each bird from its full colour at the nose to darker at the back. amount: 0 to 1, where 1 is black at the wing tips.
+    // It's painted on, not lit, so it gives contrast that doesn't change when the flock turns
+    setShading(amount) {
+        const { position, color } = this.shape.attributes;
+        this.shape.computeBoundingBox();
+        const { min, max } = this.shape.boundingBox;
+        for (let corner = 0; corner < position.count; corner++) {
+            const back = (max.z - position.getZ(corner)) / (max.z - min.z); // 0 at the nose, 1 at the wing tips
+            const brightness = (1 - amount * back) ** 2.2; // Eyes see dark shades more finely, so this makes the slider look even
+            color.setXYZ(corner, brightness, brightness, brightness);
+        }
+        color.needsUpdate = true;
+    }
+
+    // hue: in degrees. The rest are 0 to 1. The surroundings aren't as dark as the background, so a black one can still have
+    // coloured reflections. They light matt wings a little too
+    setBackground(hue, saturation, lightness, reflections) {
+        this.scene.background.setHSL(hue / 360, saturation, lightness, SRGBColorSpace);
+        this.scene.fog.color.copy(this.scene.background);
+        this.scene.environmentIntensity = reflections;
+        // Only when it changes, as this runs for every setting
+        const painted = [hue, saturation, lightness].join();
+        if (this.painted !== painted) {
+            this.painted = painted;
+            this.paintSurroundings(hue, saturation, lightness);
+        }
+    }
+
+    paintSurroundings(hue, saturation, lightness) {
+        const { data, width, height } = this.surroundings.image;
+        const below = Math.max(BELOW, lightness);
+        const above = Math.max(ABOVE, lightness);
+        const colour = new Color();
+        const rgb = {};
+        for (let y = 0; y < height; y++) { // From the bottom up
+            colour.setHSL(hue / 360, saturation, mix(below, above, y / (height - 1)), SRGBColorSpace).getRGB(rgb, SRGBColorSpace);
+            for (let x = 0; x < width; x++) {
+                data.set([rgb.r * 255, rgb.g * 255, rgb.b * 255, 255], (y * width + x) * 4);
+            }
+        }
+        // Wings reflect blurred copies of it, which are only made again if it's been disposed. needsPMREMUpdate doesn't work here
+        this.surroundings.dispose();
+        this.surroundings.needsUpdate = true;
     }
 
     setCount(count) {
@@ -99,8 +171,9 @@ export class Darts {
         this.camera.updateProjectionMatrix();
     }
 
-    // Turns each bird to face where it's going, leaning into its turns. colourOf(bird) gives its colour as [r, g, b]
-    place(flock, size, elapsed, colourOf) {
+    // Turns each bird to face where it's going, leaning into its turns. colourOf(bird) gives its colour as [r, g, b].
+    // variation: how much lighter or darker than that each bird is, 0 to 1
+    place(flock, size, elapsed, colourOf, variation) {
         const { positions, velocities, pushes } = flock;
         const matrices = this.birds.instanceMatrix.array;
         const colours = this.birds.instanceColor.array;
@@ -128,13 +201,15 @@ export class Darts {
             matrices[m + 12] = positions[i]; matrices[m + 13] = positions[i + 1]; matrices[m + 14] = positions[i + 2]; matrices[m + 15] = 1;
 
             const colour = colourOf(bird);
-            colours[i] = colour[0]; colours[i + 1] = colour[1]; colours[i + 2] = colour[2];
+            // Always the same for each bird, and averages out over the flock. Steps of the golden ratio spread them evenly
+            const brightness = 1 + (bird * 0.618034 % 1 * 2 - 1) * MOST_VARIATION * variation;
+            colours[i] = colour[0] * brightness; colours[i + 1] = colour[1] * brightness; colours[i + 2] = colour[2] * brightness;
         }
         this.birds.instanceMatrix.needsUpdate = true;
         this.birds.instanceColor.needsUpdate = true;
     }
 
-    // angle: how far round the flock the camera is. fade: how much darker birds get further away, 0 to 1
+    // angle: how far round the flock the camera is. fade: how much birds fade into the background further away, 0 to 1
     render([x, y, z], distance, angle, fade) {
         this.camera.position.set(x + Math.sin(angle) * distance, y + distance * 0.12, z + Math.cos(angle) * distance);
         this.camera.lookAt(x, y, z);
@@ -142,7 +217,7 @@ export class Darts {
         this.lights.right.position.set(Math.cos(angle), 0, -Math.sin(angle));
         this.lights.left.position.set(-Math.cos(angle), 0, Math.sin(angle));
         this.scene.fog.near = distance * 0.8;
-        // Where birds would be completely black. Half the fade puts that twice as far behind the near point
+        // Where birds would disappear completely. Half the fade puts that twice as far behind the near point
         this.scene.fog.far = distance * (0.8 + 1.6 / Math.max(fade, 0.0001));
         this.renderer.render(this.scene, this.camera);
     }
@@ -151,6 +226,7 @@ export class Darts {
         this.birds.dispose();
         this.shape.dispose();
         this.material.dispose();
+        this.surroundings.dispose();
         this.renderer.dispose();
         this.renderer.forceContextLoss(); // Browsers only allow a few of these at once
     }
