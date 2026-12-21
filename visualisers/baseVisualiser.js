@@ -76,12 +76,19 @@ class BaseVisualiser {
             .map(setting => [setting.key, setting.default]));
     }
 
-    // What the panel needs to show and change the current profile
+    // What the panel needs to show and change the current profile. A setting that isn't simply a value in the profile can
+    // have its own get() and set(value), which then has to remember the change for undo (see gradientSettings.js)
     get settingsSource() {
+        const settings = this.settings;
+        const find = key => settings.find(setting => setting.key === key);
         return {
-            settings: this.settings,
-            get: key => this.profile[key],
+            settings,
+            get: key => find(key).get ? find(key).get() : this.profile[key],
             set: (key, value) => {
+                if (find(key).set) {
+                    find(key).set(value);
+                    return;
+                }
                 this.rememberForUndo(key);
                 this.profile[key] = value;
                 this.updateControls();
@@ -113,7 +120,7 @@ class BaseVisualiser {
         }
         // Resetting deletes the saved copy, so that needs to come back too
         const restoreSaved = step.key === RESET && step.saved !== null;
-        // Skip steps where nothing changed in the end, such as opening the gradient dialog and closing it again
+        // Skip steps where nothing changed in the end, such as moving a slider and putting it back
         if (!restoreSaved && JSON.stringify(step.profile) === JSON.stringify(this.profile)) {
             return this.undo();
         }

@@ -53,6 +53,7 @@ class Panel {
             });
             const row = { control, source, setting, area, tab: area === 'tabs' ? setting.tab || DEFAULT_TAB : null };
             control.element.addEventListener('pointerdown', () => this.focus(row));
+            control.element.addEventListener('click', () => this.refresh()); // After the control's own, as actions can change other rows
             return row;
         });
     }
@@ -124,6 +125,7 @@ class Panel {
 
     activate() {
         this.focused?.control.activate();
+        this.refresh();
     }
 
     nextTab(direction) {

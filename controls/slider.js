@@ -1,6 +1,7 @@
 const Control = require('./control');
 
-// Settings: min, max, step (default 1), and optionally format(value) for the text on the right
+// Settings: min, max, step (default 1), and optionally format(value) for the text on the right,
+// and background() for the CSS background of the bar, when it shows a range of colours
 class Slider extends Control {
     constructor(setting, onChange) {
         super(setting, onChange);
@@ -11,6 +12,7 @@ class Slider extends Control {
         this.thumb = this.add(bar, 'div', 'slider-thumb');
         this.bar = bar;
         this.readout = this.add(this.element, 'span', 'control-value');
+        this.element.classList.toggle('slider-coloured', 'background' in setting);
 
         this.track.addEventListener('pointerdown', event => {
             // Keeps the drag going when the pointer leaves the track
@@ -26,6 +28,9 @@ class Slider extends Control {
 
     setValue(value) {
         this.show(value);
+        if (this.setting.background) {
+            this.bar.style.background = this.setting.background();
+        }
     }
 
     // Separate from setValue so that subclasses can change either one

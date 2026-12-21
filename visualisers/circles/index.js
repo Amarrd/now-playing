@@ -2,7 +2,7 @@ const BaseVisualiser = require('../baseVisualiser');
 const utils = require('../../utils');
 const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
-const colourPicker = require('../../colourPicker')
+const gradientSettings = require('../gradientSettings');
 
 const STRONGEST_DYNAMICS = 4; // The power used with Dot dynamics at 100
 
@@ -16,7 +16,6 @@ class CircleVisualiser extends BaseVisualiser {
         this.dotSizes = [];
         this.gradientIndexes = [];
         this.frameCount = 0;
-        this.currentColour = 0;
 
         this.centreOrigin();
         this.start();
@@ -102,7 +101,7 @@ class CircleVisualiser extends BaseVisualiser {
             { key: 'alternateRings', label: 'Alternate rings', type: 'toggle', tab: 'Motion', default: true },
             { key: 'sensitivity', label: 'Sensitivity', type: 'slider', tab: 'Motion', min: 0, max: 10, step: 0.5, default: 6 },
             { key: 'outlines', label: 'Outlines', type: 'toggle', tab: 'Colour', default: true },
-            { key: 'gradient', label: 'Configure gradient', type: 'action', tab: 'Colour', run: () => colourPicker.createColourGradientPicker(this) },
+            ...gradientSettings(this),
         ];
     }
 

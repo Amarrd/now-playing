@@ -484,7 +484,7 @@ const whenOpen = {
 	undo,
 };
 const whenDialogOpen = {
-	back: () => document.querySelector('#closeColour, #cancelCredentials').click(),
+	back: () => document.querySelector('#cancelCredentials').click(),
 };
 
 // Comes before anything else that's open, but leaves the other buttons working

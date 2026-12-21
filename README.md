@@ -43,6 +43,8 @@ Each visualiser lists its settings, and the panel builds the controls from the l
 
 Read it when drawing with `this.profile.ringCount`. `default` is used by any profile that doesn't have the setting yet, and a new `tab` name creates the tab. The types are listed in `controls/index.js`. Settings shared by every visualiser are in `appSettings` in `script.js`.
 
+To colour by a gradient, give each default profile a `gradientColours` list of at least two hex colours, and add `...gradientSettings(this)` to `settings` for the controls that edit it (`visualisers/gradientSettings.js`). Circles and Flock both do this.
+
 ## Adding a visualiser
 
 Each visualiser has its own folder in `visualisers/`. To add one:
