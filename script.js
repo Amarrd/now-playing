@@ -6,6 +6,7 @@ const visualisers = require('./visualisers');
 const BaseVisualiser = require('./visualisers/baseVisualiser');
 const utils = require('./utils');
 const synthAudio = require('./synthAudio');
+const sharedAudio = require('./sharedAudio');
 const levelMeter = require('./levelMeter');
 const bassMonitor = require('./bassMonitor');
 const performanceBar = require('./performanceBar');
@@ -20,10 +21,12 @@ const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Suc
 const debugRecording = false;
 
 // ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js). Add &sweep to turn it slowly down and up,
-// or &sections to swap between quiet and heavy passages
+// or &sections to swap between quiet and heavy passages.
+// ?audio=share uses the sound from another tab (see sharedAudio.js)
 const urlOptions = new URLSearchParams(location.search);
 var audioPromise = urlOptions.get('audio') === 'synth'
 	? synthAudio.synthStream({ sweep: urlOptions.has('sweep'), sections: urlOptions.has('sections') })
+	: urlOptions.get('audio') === 'share' ? sharedAudio.sharedStream()
 	: navigator.mediaDevices.getUserMedia({
 		// The browser's voice processing is made for calls: it strips parts of music and changes the level
 		audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } }
