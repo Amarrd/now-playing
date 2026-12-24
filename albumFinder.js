@@ -1,6 +1,7 @@
 // Finds the album a song belongs to, using MusicBrainz (free, no key). ACRCloud often gives the single or a compilation instead.
 const SEARCH_URL = 'https://musicbrainz.org/ws/2/recording?fmt=json&limit=10&query=isrc:';
 const GIVE_UP_MS = 4000; // From the first try, so the album isn't added long after the song appears
+const TRY_MS = 1500; // For one request, as they sometimes never answer. Usually takes about 0.1 seconds
 const RETRY_MS = 1100; // They ask for no more than one request a second. About half are refused as too busy
 
 const COMPILATION = 3;
@@ -14,38 +15,40 @@ async function findAlbum(isrc) {
 		lastSong = {};
 		return null;
 	}
-	// The same song again, e.g. identified by hand halfway through: keep what's already on screen
+	// The same song again, e.g. identified by hand halfway through: keep what's already been shown and saved
 	if (isrc === lastSong.isrc) {
-		console.log('Same song as last time, so keeping the album:', lastSong.album);
+		console.log('Same song as last time, so keeping the album');
 		return lastSong.album;
 	}
-	const previousAlbum = lastSong.album;
-	let album = null;
-	try {
-		const recordings = await search(isrc);
-		album = chooseAlbum(recordings, previousAlbum && previousAlbum.id);
-	} catch (error) {
-		console.log("Using ACRCloud's album, as MusicBrainz didn't answer:", error);
-	}
+	const recordings = await search(isrc);
+	const album = recordings && chooseAlbum(recordings, lastSong.album?.id);
 	lastSong = { isrc, album };
 	return album;
 }
 
+// null if there's no answer in time
 async function search(isrc) {
-	const giveUp = AbortSignal.timeout(GIVE_UP_MS);
-	for (;;) {
-		const response = await fetch(SEARCH_URL + encodeURIComponent(isrc), { signal: giveUp });
-		if (response.ok) {
-			const body = await response.json();
-			console.log('MusicBrainz full response:', body);
-			return body.recordings;
+	const giveUpAt = Date.now() + GIVE_UP_MS;
+	while (Date.now() < giveUpAt) {
+		try {
+			const timeout = AbortSignal.timeout(Math.min(TRY_MS, giveUpAt - Date.now()));
+			const response = await fetch(SEARCH_URL + encodeURIComponent(isrc), { signal: timeout });
+			if (response.ok) {
+				const body = await response.json();
+				console.log('MusicBrainz full response:', body);
+				return body.recordings;
+			}
+			console.log('MusicBrainz refused, status ' + response.status);
+			if (response.status !== 503) {
+				return null; // Trying again won't help
+			}
+		} catch (error) {
+			console.log('MusicBrainz failed:', error); // No connection, or no answer
 		}
-		console.log('MusicBrainz refused, status ' + response.status);
-		if (response.status !== 503) {
-			throw new Error('Status ' + response.status);
-		}
-		await new Promise(resolve => setTimeout(resolve, RETRY_MS));
+		await new Promise(resolve => setTimeout(resolve, Math.min(RETRY_MS, Math.max(giveUpAt - Date.now(), 0))));
 	}
+	console.log("Using ACRCloud's album, as MusicBrainz didn't answer in time");
+	return null;
 }
 
 // Prefers the album the last song was on, then a full album, then an EP, then a single, then whichever came out first.

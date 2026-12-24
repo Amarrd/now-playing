@@ -9,6 +9,7 @@ const types = {
     buttons: require('./buttons'),
     dots: require('./dots'),
     gradient: require('./gradient'),
+    song: require('./song'),
 };
 
 function createControl(setting, onChange) {

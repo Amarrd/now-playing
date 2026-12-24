@@ -17,6 +17,7 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | Enter | A | Lock or unlock the profile | Press the highlighted control |
 | | LT / RT | | Switch profile |
 | S | X | Show or hide song details | Same |
+| H | Click the left stick (controls closed) | Show or hide the listening history | Switch to it |
 | | Y | Identify the song | Same |
 | | Click the right stick | | Save the profile |
 | Ctrl+Z or Cmd+Z | Click the left stick | | Undo the last change to this profile, including a reset |
@@ -25,7 +26,7 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 
 An access key & access secret will be required to use the identification functionality. Accounts with a free trial, plus a limited number of free requests, can be created at [ACR's website](https://www.acrcloud.com/). Keys should be created for an 'Audio & Video Recognition' project.
 
-The album comes from [MusicBrainz](https://musicbrainz.org/), which is free and needs no key, preferring the full album over a single or compilation. The song's ISRC (its recording code) is sent to look it up. If there's no answer within about 4 seconds, ACRCloud's album is shown.
+The album comes from [MusicBrainz](https://musicbrainz.org/), which is free and needs no key, preferring the full album over a single or compilation. The song's ISRC (its recording code) is sent to look it up. If there's no answer within about 4 seconds, ACRCloud's album is shown. The listening history saves whichever album was shown.
 
 Press 'L' to show or hide an input level meter, for setting the gain of whatever feeds the audio input.
 
@@ -35,7 +36,9 @@ Press 'P' to show or hide a performance bar: frames a second, a graph of the las
 
 Press 'N' to turn volume normalising on or off (on by default). It evens out the input level, so the visualisers look similar at any amp volume, a little livelier when it's louder.
 
-Access credentials, saved profiles and app-wide settings are stored in your browser's local storage.
+The songs identified are kept in a listening history, on the left. A session starts with its first song, and ends after 45 minutes without music. Up and Down scroll through its songs, newest first, and Left and Right switch to an older or newer session.
+
+Access credentials, saved profiles, app-wide settings and the listening history are stored in your browser's local storage.
 
 ## Adding a control
 

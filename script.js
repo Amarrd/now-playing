@@ -11,6 +11,8 @@ const bassMonitor = require('./bassMonitor');
 const performanceBar = require('./performanceBar');
 const normaliser = require('./normaliser');
 const Panel = require('./panel');
+const HistoryPanel = require('./historyPanel');
+const sessions = require('./sessions');
 const gamepad = require('./gamepad');
 const updates = require('./updates');
 
@@ -36,6 +38,7 @@ if (!visualisers[visualiserIndex]) {
 	visualiserIndex = 0; // The one showing last time has been removed
 }
 var panel;
+var historyPanel;
 var transitionTimer;
 var profileLocked = false; // Stops the timed profile changes for now. Not saved, so it's off again next time
 
@@ -139,7 +142,7 @@ function applyBrightness() {
 
 // For small screens, such as a laptop (see .panel.mini in style.css)
 function applyMiniMenu() {
-	document.querySelector('#panel').classList.toggle('mini', appValues.miniMenu);
+	document.querySelectorAll('.panel').forEach(element => element.classList.toggle('mini', appValues.miniMenu));
 }
 
 function toggleFullscreen() {
@@ -200,6 +203,7 @@ function isSilent() {
 
 function musicStarted() {
 	console.log('Music started');
+	sessions.stillPlaying();
 	// It might have just been identified by hand
 	if (!lookingUp) {
 		startAutoIdentify();
@@ -209,6 +213,7 @@ function musicStarted() {
 // Whatever comes next is probably different music, so forget about this song
 function musicStopped() {
 	console.log('Music stopped');
+	sessions.stillPlaying();
 	misses = 0;
 	latestLookup++;
 	lookingUp = false;
@@ -411,18 +416,30 @@ albumYear.className = 'albumYear';
 albumYear.id = 'albumYear';
 let albumRequest = 0;
 
-// Leaves a gap until the album has been chosen, then fades it in, so it never changes while it's on screen
-async function showAlbum(song, acrAlbum, acrYear) {
+// Leaves a gap until the album has been chosen, then fades it in, so it never changes while it's on screen.
+// The same album is saved in the listening history, so the two always match
+async function showAlbum(song, [artist, title, acrAlbum], acrYear) {
+	const time = Date.now();
 	const request = ++albumRequest;
 	albumYear.style.transition = 'none';
 	albumYear.style.opacity = 0;
 	albumYear.textContent = '\u00a0'; // A space that keeps the line's height
-	const album = await albumFinder.findAlbum(song.external_ids && song.external_ids.isrc);
+	const found = await albumFinder.findAlbum(song.external_ids?.isrc);
+	const album = found || { title: acrAlbum, year: acrYear };
+	const added = sessions.addSong({
+		time, title, artist, album: album.title, year: album.year,
+		isrc: song.external_ids?.isrc,
+		spotify: song.external_metadata?.spotify?.track?.id,
+		deezer: song.external_metadata?.deezer?.track?.id,
+	});
+	if (added) {
+		historyPanel.songAdded();
+	}
 	if (request !== albumRequest) {
 		return; // Another song has been identified since
 	}
-	albumYear.textContent = album ? [album.title, album.year].filter(Boolean).join(', ') : acrAlbum + ', ' + acrYear;
-	console.log(`Showing: ${albumYear.textContent} (from ${album ? 'MusicBrainz' : 'ACRCloud'})`);
+	albumYear.textContent = [album.title, album.year].filter(Boolean).join(', ');
+	console.log(`Showing: ${albumYear.textContent} (from ${found ? 'MusicBrainz' : 'ACRCloud'})`);
 	fadeIn('#albumYear');
 }
 
@@ -439,7 +456,7 @@ function processResponse(response) {
 		var releaseDate = jsonObject.metadata.music[0].release_date.split('-')[0];
 		currentSong.textContent = details[0] + ' - ' + details[1];
 		currentSong.appendChild(albumYear);
-		showAlbum(jsonObject.metadata.music[0], details[2], releaseDate);
+		showAlbum(jsonObject.metadata.music[0], details, releaseDate);
 		fadeIn('#current-song')
 		delay = jsonObject.metadata.music[0].duration_ms - jsonObject.metadata.music[0].play_offset_ms;
 		clearTimeout(hideSongTimer); // Or the last song's would hide this one early
@@ -516,16 +533,28 @@ function saveToFile(toDownload, name, extension) {
 // Keys and controller buttons both turn into these actions, so they always do the same thing
 const keyActions = {
 	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', f: 'fullscreen', F: 'fullscreen',
+	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', h: 'history', H: 'history', f: 'fullscreen', F: 'fullscreen',
 };
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
 	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
-	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', leftStickClick: 'undo', rightStickClick: 'save',
+	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', leftStickClick: 'leftStick', rightStickClick: 'save',
 };
 
+// Only one of the two panels is open at a time, so it's always clear which one the buttons control
+function togglePanel() {
+	historyPanel.toggle(false);
+	panel.toggle();
+}
+
+function toggleHistory() {
+	panel.toggle(false);
+	historyPanel.toggle();
+}
+
 const always = {
-	menu: () => panel.toggle(),
+	menu: togglePanel,
+	history: toggleHistory,
 	songDetails: () => fade('#current-song'),
 	identify: () => updateSong(),
 	fullscreen: toggleFullscreen,
@@ -538,6 +567,7 @@ const whenClosed = {
 	up: () => nextProfile(1),
 	down: () => nextProfile(-1),
 	select: toggleProfileLock,
+	leftStick: toggleHistory, // It opens on the left
 };
 const whenOpen = {
 	...always,
@@ -553,6 +583,16 @@ const whenOpen = {
 	nextProfile: () => nextProfile(1),
 	save: () => utils.saveProfile(currentVisualiser),
 	undo,
+	leftStick: undo,
+};
+const whenHistoryOpen = {
+	...always,
+	up: () => historyPanel.move(-1),
+	down: () => historyPanel.move(1),
+	left: () => historyPanel.changeSession(-1),
+	right: () => historyPanel.changeSession(1),
+	back: toggleHistory,
+	leftStick: toggleHistory,
 };
 const whenDialogOpen = {
 	back: () => document.querySelector('#cancelCredentials').click(),
@@ -576,13 +616,15 @@ function dialogOpen() {
 // Returns whether the action does anything at the moment
 function perform(name, isRepeat) {
 	const action = (updates.isShowing() && whenUpdateReady[name])
-		|| (dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : whenClosed)[name];
+		|| (dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : historyPanel.isOpen ? whenHistoryOpen : whenClosed)[name];
 	if (!action) {
 		return false;
 	}
 	repeats = isRepeat ? repeats + 1 : 0;
 	// Only moving and adjusting in the panel repeat: holding a button shouldn't race through visualisers or save repeatedly
-	if (!isRepeat || (panel.isOpen && REPEATABLE.includes(name) && panel.focusedKey !== 'visualiser')) {
+	const repeatable = panel.isOpen ? REPEATABLE.includes(name) && panel.focusedKey !== 'visualiser'
+		: historyPanel.isOpen && (name === 'up' || name === 'down');
+	if (!isRepeat || repeatable) {
 		action(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
 	}
 	return true;
@@ -662,10 +704,15 @@ function fade(elementId) {
 
 window.addEventListener('load', () => {
 	panel = new Panel(document.querySelector('#panel'));
+	historyPanel = new HistoryPanel(document.querySelector('#history'));
 	// Each visualiser brings its own canvas, so this can't be added to the canvas itself
 	document.addEventListener('click', event => {
 		if (event.target.id === 'myCanvas') {
-			panel.toggle();
+			if (historyPanel.isOpen) {
+				historyPanel.toggle(false);
+			} else {
+				panel.toggle();
+			}
 		}
 	});
 	document.addEventListener('keydown', keyPressed);
@@ -691,6 +738,11 @@ window.addEventListener('load', () => {
 	applyMiniMenu();
 	startVisualiser();
 	musicWatcher.start();
+	setInterval(() => {
+		if (musicWatcher.playing) {
+			sessions.stillPlaying();
+		}
+	}, 60 * 1000);
 	startAutoIdentify();
 	updates.start(() => BaseVisualiser.hasUnsavedChanges());
 	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');

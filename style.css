@@ -430,6 +430,27 @@ body {
     transform: translate(0, -50%);
 }
 
+/* The listening history. Stops short of the song details in the bottom left corner */
+.panel-left {
+    top: 24px;
+    left: 24px;
+    right: auto;
+    max-height: calc(100vh - 200px);
+    transform: translateX(-16px);
+}
+
+.panel-left.open {
+    transform: none;
+}
+
+.panel-left .panel-body {
+    flex-basis: 640px;
+}
+
+.panel-left .panel-footer {
+    display: none;
+}
+
 /* The Mini menu setting: everything smaller, in the bottom right corner */
 .panel.mini {
     --mini: 0.65;
@@ -445,12 +466,24 @@ body {
     transform: none;
 }
 
+.panel-left.mini {
+    top: 24px;
+    bottom: auto;
+    max-height: calc((100vh - 200px) / var(--mini));
+    transform: translateX(-16px);
+}
+
 .panel button {
     padding: 0;
     background: none;
     color: inherit;
     font: inherit;
     cursor: pointer;
+}
+
+/* Or display: flex would show it */
+.panel-tabs[hidden] {
+    display: none;
 }
 
 .panel-tabs {
@@ -688,6 +721,34 @@ body {
 .control-action::after {
     content: '›';
     font-size: 26px;
+}
+
+.control-song {
+    align-items: baseline;
+    padding: 8px 12px;
+    text-transform: none;
+}
+
+.song-time {
+    color: var(--text-muted);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Lets long names wrap, rather than widening the row */
+.song-details {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.song-artist, .song-album {
+    color: var(--text-muted);
+    font-size: 16px;
+}
+
+.song-album {
+    font-style: italic;
 }
 
 .choice-picker {

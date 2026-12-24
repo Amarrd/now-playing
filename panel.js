@@ -39,6 +39,7 @@ class Panel {
             return button;
         });
         const tabBar = this.createArea('panel-tabs', this.tabButtons);
+        tabBar.hidden = this.tabNames.length < 2; // Nothing to switch between
         const areas = ['header', 'tabs', 'footer'].map(area => this.createArea(`panel-${area === 'tabs' ? 'body' : area}`,
             this.rows.filter(row => row.area === area).map(row => row.control.element)));
         this.element.replaceChildren(areas[0], tabBar, areas[1], areas[2]);
