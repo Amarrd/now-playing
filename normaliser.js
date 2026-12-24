@@ -7,6 +7,7 @@ const STRENGTH = 0.75; // How much of the difference to even out: 1 is all of it
 const GATE_DB = -55; // Anything quieter counts as silence (measured with the music paused: average below -60)
 const MAX_GAIN_DB = 30;
 const SMOOTHING_SECONDS = 0.4; // Evens out individual beats before comparing levels
+const QUICK_SMOOTHING_SECONDS = 0.1; // For noticing silence: at 0.4, loud music takes about 4 seconds to fade below the gate
 const RISE_SECONDS = 1; // How quickly it reacts to the music getting louder...
 const FALL_SECONDS = 12; // ...and quieter. Too fast would make quiet passages look as busy as loud ones
 
@@ -39,6 +40,8 @@ class Normaliser {
         source.connect(this.output);
 
         this.power = null;
+        this.quickPower = 0;
+        this.quickSilent = true; // Notices silence sooner. Used to tell when the music stops and starts (musicWatcher.js)
         this.silent = true; // Until something's been heard
         this.lastUpdate = performance.now();
     }
@@ -75,6 +78,8 @@ class Normaliser {
         }
         const power = sum / this.samples.length;
         this.power = this.power === null ? power : this.power + (power - this.power) * step(elapsed, SMOOTHING_SECONDS);
+        this.quickPower += (power - this.quickPower) * step(elapsed, QUICK_SMOOTHING_SECONDS);
+        this.quickSilent = 10 * Math.log10(this.quickPower) < GATE_DB;
         return 10 * Math.log10(this.power);
     }
 

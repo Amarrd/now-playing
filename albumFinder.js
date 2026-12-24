@@ -24,7 +24,6 @@ async function findAlbum(isrc) {
 	try {
 		const recordings = await search(isrc);
 		album = chooseAlbum(recordings, previousAlbum && previousAlbum.id);
-		console.log('MusicBrainz album:', album);
 	} catch (error) {
 		console.log("Using ACRCloud's album, as MusicBrainz didn't answer:", error);
 	}
@@ -38,7 +37,7 @@ async function search(isrc) {
 		const response = await fetch(SEARCH_URL + encodeURIComponent(isrc), { signal: giveUp });
 		if (response.ok) {
 			const body = await response.json();
-			console.log('MusicBrainz response for ' + isrc + ':', body);
+			console.log('MusicBrainz full response:', body);
 			return body.recordings;
 		}
 		console.log('MusicBrainz refused, status ' + response.status);
@@ -53,8 +52,8 @@ async function search(isrc) {
 // If it's only on compilations, the original is probably missing from MusicBrainz, so returns null
 function chooseAlbum(recordings, previousId) {
 	const albums = groupReleases(recordings);
-	console.log('Albums to choose from (rank 0 album, 1 EP, 2 single, 3 compilation or other):');
-	console.table(albums, ['title', 'date', 'rank']);
+	console.log('MusicBrainz found (lowest rank is preferred, then the earliest):');
+	console.table(albums, ['title', 'type', 'date', 'rank']);
 	const previous = albums.find(album => album.id === previousId);
 	const best = previous || albums
 		.filter(album => album.rank < COMPILATION)
@@ -74,12 +73,17 @@ function groupReleases(recordings) {
 		const date = release.date || '';
 		const album = albums.get(group.id);
 		if (!album) {
-			albums.set(group.id, { id: group.id, title: group.title || release.title, date, rank: rank(release) });
+			albums.set(group.id, { id: group.id, title: group.title || release.title, type: typeOf(group), date, rank: rank(release) });
 		} else if (compareDates(date, album.date) < 0) {
 			album.date = date;
 		}
 	}
 	return [...albums.values()];
+}
+
+// Such as 'Single' or 'Album, Compilation'
+function typeOf(group) {
+	return [group['primary-type'], ...(group['secondary-types'] || [])].filter(Boolean).join(', ');
 }
 
 // Lower is better

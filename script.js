@@ -1,6 +1,7 @@
 const audioEncoder = require('audio-encoder');
 const acrCloud = require('./acrCloud')
 const albumFinder = require('./albumFinder');
+const MusicWatcher = require('./musicWatcher');
 const visualisers = require('./visualisers');
 const BaseVisualiser = require('./visualisers/baseVisualiser');
 const utils = require('./utils');
@@ -27,6 +28,9 @@ var audioPromise = urlOptions.get('audio') === 'synth'
 	});
 var currentVisualiser;
 var identifyFunction;
+var hideSongTimer; // Hides the song details when the song should have ended
+let latestLookup = 0; // Goes up with each lookup, so the result of an abandoned one can be ignored
+let lookingUp = false;
 var visualiserIndex = Number(localStorage.getItem('currentVisualiser')) || 0;
 if (!visualisers[visualiserIndex]) {
 	visualiserIndex = 0; // The one showing last time has been removed
@@ -168,20 +172,49 @@ function startAutoIdentify() {
 
 const CHECK_AGAIN_MS = 5000;
 
-// Waits for some music before looking it up, so that silence doesn't use up the ACRCloud allowance.
+// Only looks up a song while music is playing, so that silence doesn't use up the ACRCloud allowance.
 // Once the allowance has gone, waits for the next day, which also works if the app is left open overnight
 function identifyWhenPlaying() {
-	if (acrCloud.limitReachedToday()) {
+	clearTimeout(identifyFunction);
+	if (!musicWatcher.playing) {
+		return; // musicStarted will carry on from here
+	}
+	// It may also be silent just now, but not for long enough to count as stopped
+	if (acrCloud.limitReachedToday() || isSilent()) {
 		identifyFunction = setTimeout(identifyWhenPlaying, CHECK_AGAIN_MS);
 		return;
 	}
+	updateSong();
+}
+
+const musicWatcher = new MusicWatcher({ isSilent, onStart: musicStarted, onStop: musicStopped });
+
+// null if there's no recent measurement: the audio isn't ready, or the tab is hidden so nothing's being drawn
+function isSilent() {
 	const { initialised, normaliser } = currentVisualiser.microphone;
-	if (initialised && !normaliser.silent) {
-		updateSong();
-	} else {
-		misses = 0; // Whatever comes next is probably different music
-		identifyFunction = setTimeout(identifyWhenPlaying, CHECK_AGAIN_MS);
+	if (!initialised || performance.now() - normaliser.lastUpdate > 1000) {
+		return null;
 	}
+	return normaliser.quickSilent;
+}
+
+function musicStarted() {
+	console.log('Music started');
+	// It might have just been identified by hand
+	if (!lookingUp) {
+		startAutoIdentify();
+	}
+}
+
+// Whatever comes next is probably different music, so forget about this song
+function musicStopped() {
+	console.log('Music stopped');
+	misses = 0;
+	latestLookup++;
+	lookingUp = false;
+	clearTimeout(identifyFunction);
+	clearTimeout(hideSongTimer);
+	fadeOut('#current-song');
 }
 
 function selectVisualiser(index, showName) {
@@ -281,6 +314,17 @@ function updateSong() {
 	}
 
 	clearTimeout(identifyFunction);
+	const lookup = ++latestLookup;
+	lookingUp = true;
+	// False if the music has stopped or another lookup has started since
+	const finish = () => {
+		if (lookup !== latestLookup) {
+			console.log('Ignoring the result of an abandoned lookup');
+			return false;
+		}
+		lookingUp = false;
+		return true;
+	};
 	fadeIn('#mic-icon');
 	console.log('Request access to microphone');
 	audioPromise.then(stream => {
@@ -320,11 +364,15 @@ function updateSong() {
 							acrCloud.identify(encodedAudio, function (body, err) {
 								if (err) {
 									console.error('Error identifying recording:', err);
-									songNotIdentified('Lookup failed');
+									if (finish()) {
+										songNotIdentified('Lookup failed');
+									}
 									return;
 								}
-								console.log('Response:', JSON.parse(body));
-								processResponse(body)
+								acrCloud.logResponse(body);
+								if (finish()) {
+									processResponse(body);
+								}
 
 							});
 							fadeOut('#mic-icon')
@@ -333,12 +381,15 @@ function updateSong() {
 					console.error('Error decoding recording:', error);
 					audioContext.close();
 					fadeOut('#mic-icon');
-					songNotIdentified('Recording failed');
+					if (finish()) {
+						songNotIdentified('Recording failed');
+					}
 				});
 			}
 			fileReader.readAsArrayBuffer(audioBlob)
 		});
 	}).catch(error => {
+		finish();
 		alert(error);
 	});
 }
@@ -371,6 +422,7 @@ async function showAlbum(song, acrAlbum, acrYear) {
 		return; // Another song has been identified since
 	}
 	albumYear.textContent = album ? [album.title, album.year].filter(Boolean).join(', ') : acrAlbum + ', ' + acrYear;
+	console.log(`Showing: ${albumYear.textContent} (from ${album ? 'MusicBrainz' : 'ACRCloud'})`);
 	fadeIn('#albumYear');
 }
 
@@ -390,7 +442,8 @@ function processResponse(response) {
 		showAlbum(jsonObject.metadata.music[0], details[2], releaseDate);
 		fadeIn('#current-song')
 		delay = jsonObject.metadata.music[0].duration_ms - jsonObject.metadata.music[0].play_offset_ms;
-		setTimeout(() => fadeOut('#current-song'), delay)
+		clearTimeout(hideSongTimer); // Or the last song's would hide this one early
+		hideSongTimer = setTimeout(() => fadeOut('#current-song'), delay);
 		if (appValues.autoIdentify) {
 			delay = delay + 15000;
 			console.log('Setting detection delay to ' + delay + 'ms');
@@ -637,6 +690,7 @@ window.addEventListener('load', () => {
 	applyBrightness();
 	applyMiniMenu();
 	startVisualiser();
+	musicWatcher.start();
 	startAutoIdentify();
 	updates.start(() => BaseVisualiser.hasUnsavedChanges());
 	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');

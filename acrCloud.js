@@ -164,4 +164,26 @@ async function sign(signString, accessSecret) {
 	return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
-module.exports = { LIMIT_REACHED, NOT_FOUND, rememberLimitReached, forgetLimitReached, limitReachedToday, identify, credentialsRequired, createCredentialsDialogue }
+// The full reply, then the useful parts of it: a row for each match, best first
+function logResponse(body) {
+	const response = JSON.parse(body);
+	console.log('ACRCloud full response:', response);
+	const matches = response.metadata?.music || [];
+	if (matches.length === 0) {
+		console.log(`ACRCloud found nothing: ${response.status.msg} (${response.status.code})`);
+		return;
+	}
+	console.log('ACRCloud found:');
+	console.table(matches.map(match => ({
+		title: match.title,
+		artist: match.artists?.map(artist => artist.name).join(', '),
+		album: match.album?.name,
+		'Spotify album': match.external_metadata?.spotify?.album?.name,
+		'Deezer album': match.external_metadata?.deezer?.album?.name,
+		released: match.release_date,
+		isrc: match.external_ids?.isrc,
+		score: match.score,
+	})));
+}
+
+module.exports = { logResponse, LIMIT_REACHED, NOT_FOUND, rememberLimitReached, forgetLimitReached, limitReachedToday, identify, credentialsRequired, createCredentialsDialogue }
