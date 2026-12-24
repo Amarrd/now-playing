@@ -10,11 +10,13 @@ let lastSong = {}; // The last one looked up: its isrc and the album chosen, whi
 // Resolves to { id, title, year }, or null if there's nothing better than ACRCloud's own details. Never rejects
 async function findAlbum(isrc) {
 	if (!isrc) {
+		console.log("Using ACRCloud's album, as it didn't give an ISRC to look up");
 		lastSong = {};
 		return null;
 	}
 	// The same song again, e.g. identified by hand halfway through: keep what's already on screen
 	if (isrc === lastSong.isrc) {
+		console.log('Same song as last time, so keeping the album:', lastSong.album);
 		return lastSong.album;
 	}
 	const previousAlbum = lastSong.album;
@@ -35,8 +37,11 @@ async function search(isrc) {
 	for (;;) {
 		const response = await fetch(SEARCH_URL + encodeURIComponent(isrc), { signal: giveUp });
 		if (response.ok) {
-			return (await response.json()).recordings;
+			const body = await response.json();
+			console.log('MusicBrainz response for ' + isrc + ':', body);
+			return body.recordings;
 		}
+		console.log('MusicBrainz refused, status ' + response.status);
 		if (response.status !== 503) {
 			throw new Error('Status ' + response.status);
 		}
@@ -48,6 +53,8 @@ async function search(isrc) {
 // If it's only on compilations, the original is probably missing from MusicBrainz, so returns null
 function chooseAlbum(recordings, previousId) {
 	const albums = groupReleases(recordings);
+	console.log('Albums to choose from (rank 0 album, 1 EP, 2 single, 3 compilation or other):');
+	console.table(albums, ['title', 'date', 'rank']);
 	const previous = albums.find(album => album.id === previousId);
 	const best = previous || albums
 		.filter(album => album.rank < COMPILATION)

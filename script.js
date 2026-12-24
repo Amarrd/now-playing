@@ -323,7 +323,7 @@ function updateSong() {
 									songNotIdentified('Lookup failed');
 									return;
 								}
-								console.log('Response:', body);
+								console.log('Response:', JSON.parse(body));
 								processResponse(body)
 
 							});
