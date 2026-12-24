@@ -1,0 +1,95 @@
+// Finds the album a song belongs to, using MusicBrainz (free, no key). ACRCloud often gives the single or a compilation instead.
+const SEARCH_URL = 'https://musicbrainz.org/ws/2/recording?fmt=json&limit=10&query=isrc:';
+const GIVE_UP_MS = 4000; // From the first try, so the album isn't added long after the song appears
+const RETRY_MS = 1100; // They ask for no more than one request a second. About half are refused as too busy
+
+const COMPILATION = 3;
+
+let lastSong = {}; // The last one looked up: its isrc and the album chosen, which is null if there wasn't one
+
+// Resolves to { id, title, year }, or null if there's nothing better than ACRCloud's own details. Never rejects
+async function findAlbum(isrc) {
+	if (!isrc) {
+		lastSong = {};
+		return null;
+	}
+	// The same song again, e.g. identified by hand halfway through: keep what's already on screen
+	if (isrc === lastSong.isrc) {
+		return lastSong.album;
+	}
+	const previousAlbum = lastSong.album;
+	let album = null;
+	try {
+		const recordings = await search(isrc);
+		album = chooseAlbum(recordings, previousAlbum && previousAlbum.id);
+		console.log('MusicBrainz album:', album);
+	} catch (error) {
+		console.log("Using ACRCloud's album, as MusicBrainz didn't answer:", error);
+	}
+	lastSong = { isrc, album };
+	return album;
+}
+
+async function search(isrc) {
+	const giveUp = AbortSignal.timeout(GIVE_UP_MS);
+	for (;;) {
+		const response = await fetch(SEARCH_URL + encodeURIComponent(isrc), { signal: giveUp });
+		if (response.ok) {
+			return (await response.json()).recordings;
+		}
+		if (response.status !== 503) {
+			throw new Error('Status ' + response.status);
+		}
+		await new Promise(resolve => setTimeout(resolve, RETRY_MS));
+	}
+}
+
+// Prefers the album the last song was on, then a full album, then an EP, then a single, then whichever came out first.
+// If it's only on compilations, the original is probably missing from MusicBrainz, so returns null
+function chooseAlbum(recordings, previousId) {
+	const albums = groupReleases(recordings);
+	const previous = albums.find(album => album.id === previousId);
+	const best = previous || albums
+		.filter(album => album.rank < COMPILATION)
+		.sort((a, b) => a.rank - b.rank || compareDates(a.date, b.date))[0];
+	return best ? { id: best.id, title: best.title, year: best.date.split('-')[0] } : null;
+}
+
+// An album has a release for each country, format and reissue. This makes one entry for each album, with its earliest date
+function groupReleases(recordings) {
+	const albums = new Map();
+	for (const release of recordings.flatMap(recording => recording.releases || [])) {
+		// Leaves out bootlegs, and promotional ones such as magazine CDs
+		if (release.status !== 'Official') {
+			continue;
+		}
+		const group = release['release-group'];
+		const date = release.date || '';
+		const album = albums.get(group.id);
+		if (!album) {
+			albums.set(group.id, { id: group.id, title: group.title || release.title, date, rank: rank(release) });
+		} else if (compareDates(date, album.date) < 0) {
+			album.date = date;
+		}
+	}
+	return [...albums.values()];
+}
+
+// Lower is better
+function rank(release) {
+	const group = release['release-group'];
+	const otherTypes = group['secondary-types'] || [];
+	const artists = (release['artist-credit'] || []).map(credit => credit.name);
+	if (otherTypes.includes('Compilation') || otherTypes.includes('DJ-mix') || artists.includes('Various Artists')) {
+		return COMPILATION;
+	}
+	const position = ['Album', 'EP', 'Single'].indexOf(group['primary-type']);
+	return position === -1 ? COMPILATION : position;
+}
+
+// Dates are '1977', '1977-10' or '1977-10-14', so they sort as text. Missing ones go last
+function compareDates(a, b) {
+	return (a || '9999').localeCompare(b || '9999');
+}
+
+module.exports = { findAlbum, chooseAlbum };

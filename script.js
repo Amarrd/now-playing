@@ -1,5 +1,6 @@
 const audioEncoder = require('audio-encoder');
 const acrCloud = require('./acrCloud')
+const albumFinder = require('./albumFinder');
 const visualisers = require('./visualisers');
 const BaseVisualiser = require('./visualisers/baseVisualiser');
 const utils = require('./utils');
@@ -354,10 +355,28 @@ function toMono(audioContext, audioBuffer) {
 	return mono;
 }
 
+const albumYear = document.createElement('p');
+albumYear.className = 'albumYear';
+albumYear.id = 'albumYear';
+let albumRequest = 0;
+
+// Leaves a gap until the album has been chosen, then fades it in, so it never changes while it's on screen
+async function showAlbum(song, acrAlbum, acrYear) {
+	const request = ++albumRequest;
+	albumYear.style.transition = 'none';
+	albumYear.style.opacity = 0;
+	albumYear.textContent = '\u00a0'; // A space that keeps the line's height
+	const album = await albumFinder.findAlbum(song.external_ids && song.external_ids.isrc);
+	if (request !== albumRequest) {
+		return; // Another song has been identified since
+	}
+	albumYear.textContent = album ? [album.title, album.year].filter(Boolean).join(', ') : acrAlbum + ', ' + acrYear;
+	fadeIn('#albumYear');
+}
+
 function processResponse(response) {
 	var jsonObject = JSON.parse(response);
 	var currentSong = document.getElementById('current-song');
-	var albumYear = document.querySelector('#albumYear');
 	var delay;
 	if (jsonObject.status.code === 0 || jsonObject.status.code === acrCloud.NOT_FOUND) {
 		acrCloud.forgetLimitReached(); // Identify song still works by hand, so this is how we know there's some allowance again
@@ -367,10 +386,8 @@ function processResponse(response) {
 		let details = getDetails(jsonObject);
 		var releaseDate = jsonObject.metadata.music[0].release_date.split('-')[0];
 		currentSong.textContent = details[0] + ' - ' + details[1];
-		albumYear.textContent = details[2] + ', ' + releaseDate;
-		albumYear.style.fontStyle = 'italic';
-		albumYear.style.fontSize = '28px';
 		currentSong.appendChild(albumYear);
+		showAlbum(jsonObject.metadata.music[0], details[2], releaseDate);
 		fadeIn('#current-song')
 		delay = jsonObject.metadata.music[0].duration_ms - jsonObject.metadata.music[0].play_offset_ms;
 		setTimeout(() => fadeOut('#current-song'), delay)

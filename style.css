@@ -72,6 +72,11 @@ div.currentSong {
     z-index: 1;
 }
 
+.albumYear {
+    font-style: italic;
+    font-size: 28px;
+}
+
 .blockingDiv {
     position: fixed;
     padding: 0;

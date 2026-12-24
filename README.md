@@ -25,6 +25,8 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 
 An access key & access secret will be required to use the identification functionality. Accounts with a free trial, plus a limited number of free requests, can be created at [ACR's website](https://www.acrcloud.com/). Keys should be created for an 'Audio & Video Recognition' project.
 
+The album comes from [MusicBrainz](https://musicbrainz.org/), which is free and needs no key, preferring the full album over a single or compilation. The song's ISRC (its recording code) is sent to look it up. If there's no answer within about 4 seconds, ACRCloud's album is shown.
+
 Press 'L' to show or hide an input level meter, for setting the gain of whatever feeds the audio input.
 
 Press 'B' to show or hide a bass monitor, comparing the bass in the music with the level that Flow Field's Bass thickness and Bass curve and Flock's Bass wave follow, and when it thinks new notes start.
