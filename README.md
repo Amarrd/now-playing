@@ -6,7 +6,7 @@ Click the visuals or press 'M' to open the controls. From there you can switch v
 
 The profile changes every minute, except while the controls are open. Turn on Shuffle visualisers in the General tab to switch to a random profile of a different visualiser each time instead. To stay on one for a while, lock it with A or Enter while the controls are closed, and press again to unlock. The lock isn't remembered between visits. Songs are identified automatically once ACRCloud credentials have been entered, but not while it's silent. After 5 seconds of silence the song details are hidden, and once there's been 3 seconds of music again it looks up what's playing. After a miss it waits 1 minute before trying again, then 2, 4 and so on up to 10, as ACRCloud's free plan only allows 100 lookups. If the limit is reached it pauses until the next day (midnight UTC), even if the app is reopened; turning auto identify off and on again tries sooner. Both can be changed in the controls, and are remembered between visits.
 
-An Xbox controller works too. Press one of its buttons with the page open for the browser to find it. The mouse cursor is hidden while you use it, or after a few seconds without moving the mouse.
+An Xbox controller works too. Press one of its buttons with the page open for the browser to find it. The mouse cursor is hidden while you use it, or after a few seconds without moving the mouse. The buttons are listed below, and in the app under Controller buttons in the General tab.
 
 | Key | Controller | Panel closed | Panel open |
 |---|---|---|---|
@@ -25,6 +25,8 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | Shift+S | | Download the profiles as a file | Same |
 
 An access key & access secret will be required to use the identification functionality. Accounts with a free trial, plus a limited number of free requests, can be created at [ACR's website](https://www.acrcloud.com/). Keys should be created for an 'Audio & Video Recognition' project.
+
+When running the app locally, the keys can go in a file instead of being typed in: copy `environment.example.json` to `environment.json` and fill it in, then reload. Git ignores `environment.json`, and it isn't part of the live site, where the keys are still entered in the app. If the file has keys, they're used instead of any entered in the app.
 
 The album comes from [MusicBrainz](https://musicbrainz.org/), which is free and needs no key, preferring the full album over a single or compilation. The song's ISRC (its recording code) is sent to look it up. If there's no answer within about 4 seconds, ACRCloud's album is shown. The listening history saves whichever album was shown.
 

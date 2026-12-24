@@ -1,5 +1,6 @@
-notes/
+now-playing-notes/
 node_modules/
+environment.json
 .DS_Store
 bundle.js
 lab-bundle.js

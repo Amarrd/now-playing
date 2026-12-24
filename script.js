@@ -13,6 +13,7 @@ const performanceBar = require('./performanceBar');
 const normaliser = require('./normaliser');
 const Panel = require('./panel');
 const HistoryPanel = require('./historyPanel');
+const ControllerPanel = require('./controllerPanel');
 const sessions = require('./sessions');
 const gamepad = require('./gamepad');
 const updates = require('./updates');
@@ -42,6 +43,7 @@ if (!visualisers[visualiserIndex]) {
 }
 var panel;
 var historyPanel;
+var controllerPanel;
 var transitionTimer;
 var profileLocked = false; // Stops the timed profile changes for now. Not saved, so it's off again next time
 
@@ -110,6 +112,7 @@ const appSettings = {
 		{ key: 'brightness', label: 'Brightness', type: 'slider', tab: 'General', min: 10, max: 100, step: 5, format: percent => `${percent}%` },
 		{ key: 'miniMenu', label: 'Mini menu', type: 'toggle', tab: 'General' },
 		{ key: 'fullscreen', label: 'Fullscreen on / off', type: 'action', tab: 'General', run: toggleFullscreen },
+		{ key: 'controller', label: 'Controller buttons', type: 'action', tab: 'General', run: openControllerPanel },
 	],
 	get: key => appValues[key],
 	set: (key, value) => {
@@ -533,7 +536,8 @@ function saveToFile(toDownload, name, extension) {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Keys and controller buttons both turn into these actions, so they always do the same thing
+// Keys and controller buttons both turn into these actions, so they always do the same thing.
+// The README lists them too, so change that as well
 const keyActions = {
 	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', h: 'history', H: 'history', f: 'fullscreen', F: 'fullscreen',
@@ -544,67 +548,97 @@ const buttonActions = {
 	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', leftStickClick: 'leftStick', rightStickClick: 'save',
 };
 
-// Only one of the two panels is open at a time, so it's always clear which one the buttons control
+// Only one of the panels is open at a time, so it's always clear which one the buttons control
 function togglePanel() {
+	if (controllerPanel.isOpen) {
+		controllerPanel.toggle(false); // It's part of the controls, so this closes them
+		return;
+	}
 	historyPanel.toggle(false);
 	panel.toggle();
 }
 
 function toggleHistory() {
+	controllerPanel.toggle(false);
 	panel.toggle(false);
 	historyPanel.toggle();
 }
 
+function openControllerPanel() {
+	panel.toggle(false);
+	controllerPanel.toggle(true);
+}
+
+// Back to the controls, which are still where they were
+function closeControllerPanel() {
+	controllerPanel.toggle(false);
+	panel.toggle(true);
+}
+
+// What each action does, and the function that does it. The controller panel shows the descriptions,
+// and puts buttons with the same one on a single row
 const always = {
-	menu: togglePanel,
-	history: toggleHistory,
-	songDetails: () => fade('#current-song'),
-	identify: () => updateSong(),
-	fullscreen: toggleFullscreen,
+	menu: { does: 'Open or close the menu', run: togglePanel },
+	history: { does: 'Open or close the listening history', run: toggleHistory },
+	songDetails: { does: 'Show or hide song details', run: () => fade('#current-song') },
+	identify: { does: 'Identify song', run: () => updateSong() },
+	fullscreen: { does: 'Fullscreen on / off', run: toggleFullscreen },
 };
 const whenClosed = {
 	...always,
-	left: () => nextVisualiser(-1),
-	right: () => nextVisualiser(1),
+	left: { does: 'Switch visualiser', run: () => nextVisualiser(-1) },
+	right: { does: 'Switch visualiser', run: () => nextVisualiser(1) },
 	// Like changing channel. The bumpers and triggers are left free for performance controls
-	up: () => nextProfile(1),
-	down: () => nextProfile(-1),
-	select: toggleProfileLock,
-	leftStick: toggleHistory, // It opens on the left
+	up: { does: 'Switch profile', run: () => nextProfile(1) },
+	down: { does: 'Switch profile', run: () => nextProfile(-1) },
+	select: { does: 'Lock or unlock the profile', run: toggleProfileLock },
+	leftStick: always.history, // It opens on the left
 };
+const undoAction = { does: 'Undo the last change', run: undo };
 const whenOpen = {
 	...always,
-	up: () => panel.move(-1),
-	down: () => panel.move(1),
-	left: steps => panel.adjust(-1, steps),
-	right: steps => panel.adjust(1, steps),
-	select: () => panel.activate(),
-	back: () => panel.toggle(false),
-	previous: () => panel.nextTab(-1),
-	next: () => panel.nextTab(1),
-	previousProfile: () => nextProfile(-1),
-	nextProfile: () => nextProfile(1),
-	save: () => utils.saveProfile(currentVisualiser),
-	undo,
-	leftStick: undo,
+	up: { does: 'Move the highlight', run: () => panel.move(-1) },
+	down: { does: 'Move the highlight', run: () => panel.move(1) },
+	left: { does: 'Adjust (hold to go faster)', run: steps => panel.adjust(-1, steps) },
+	right: { does: 'Adjust (hold to go faster)', run: steps => panel.adjust(1, steps) },
+	select: { does: 'Select', run: () => panel.activate() },
+	back: { does: 'Close the menu', run: () => panel.toggle(false) },
+	previous: { does: 'Switch tab', run: () => panel.nextTab(-1) },
+	next: { does: 'Switch tab', run: () => panel.nextTab(1) },
+	previousProfile: { does: 'Switch profile', run: () => nextProfile(-1) },
+	nextProfile: { does: 'Switch profile', run: () => nextProfile(1) },
+	save: { does: 'Save the profile', run: () => utils.saveProfile(currentVisualiser) },
+	undo: undoAction,
+	leftStick: undoAction,
 };
 const whenHistoryOpen = {
 	...always,
-	up: () => historyPanel.move(-1),
-	down: () => historyPanel.move(1),
-	left: () => historyPanel.changeSession(-1),
-	right: () => historyPanel.changeSession(1),
-	back: toggleHistory,
-	leftStick: toggleHistory,
+	up: { does: 'Move through the songs', run: () => historyPanel.move(-1) },
+	down: { does: 'Move through the songs', run: () => historyPanel.move(1) },
+	left: { does: 'Older or newer session', run: () => historyPanel.changeSession(-1) },
+	right: { does: 'Older or newer session', run: () => historyPanel.changeSession(1) },
+	back: { does: 'Close the history', run: toggleHistory },
+	leftStick: { does: 'Close the history', run: toggleHistory },
+};
+
+// The rest aren't listed in the controller panel, so they don't need descriptions
+const whenControllerPanelOpen = {
+	...always,
+	up: { run: () => controllerPanel.move(-1) },
+	down: { run: () => controllerPanel.move(1) },
+	select: { run: () => controllerPanel.activate() },
+	back: { run: closeControllerPanel },
+	previous: { run: () => controllerPanel.nextTab(-1) },
+	next: { run: () => controllerPanel.nextTab(1) },
 };
 const whenDialogOpen = {
-	back: () => document.querySelector('#cancelCredentials').click(),
+	back: { run: () => document.querySelector('#cancelCredentials').click() },
 };
 
 // Comes before anything else that's open, but leaves the other buttons working
 const whenUpdateReady = {
-	select: () => updates.refresh(),
-	back: () => updates.dismiss(),
+	select: { run: () => updates.refresh() },
+	back: { run: () => updates.dismiss() },
 };
 
 const REPEATABLE = ['up', 'down', 'left', 'right'];
@@ -619,16 +653,17 @@ function dialogOpen() {
 // Returns whether the action does anything at the moment
 function perform(name, isRepeat) {
 	const action = (updates.isShowing() && whenUpdateReady[name])
-		|| (dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : historyPanel.isOpen ? whenHistoryOpen : whenClosed)[name];
+		|| (dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : controllerPanel.isOpen ? whenControllerPanelOpen
+			: historyPanel.isOpen ? whenHistoryOpen : whenClosed)[name];
 	if (!action) {
 		return false;
 	}
 	repeats = isRepeat ? repeats + 1 : 0;
 	// Only moving and adjusting in the panel repeat: holding a button shouldn't race through visualisers or save repeatedly
 	const repeatable = panel.isOpen ? REPEATABLE.includes(name) && panel.focusedKey !== 'visualiser'
-		: historyPanel.isOpen && (name === 'up' || name === 'down');
+		: (historyPanel.isOpen || controllerPanel.isOpen) && (name === 'up' || name === 'down');
 	if (!isRepeat || repeatable) {
-		action(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
+		action.run(repeats > FAST_AFTER_REPEATS ? FAST_STEPS : 1);
 	}
 	return true;
 }
@@ -708,11 +743,18 @@ function fade(elementId) {
 window.addEventListener('load', () => {
 	panel = new Panel(document.querySelector('#panel'));
 	historyPanel = new HistoryPanel(document.querySelector('#history'));
+	controllerPanel = new ControllerPanel(document.querySelector('#controller'), {
+		buttonActions,
+		tabs: { 'Menu closed': whenClosed, 'Menu open': whenOpen, 'History open': whenHistoryOpen },
+		onBack: closeControllerPanel,
+	});
 	// Each visualiser brings its own canvas, so this can't be added to the canvas itself
 	document.addEventListener('click', event => {
 		if (event.target.id === 'myCanvas') {
 			if (historyPanel.isOpen) {
 				historyPanel.toggle(false);
+			} else if (controllerPanel.isOpen) {
+				controllerPanel.toggle(false);
 			} else {
 				panel.toggle();
 			}
@@ -746,7 +788,10 @@ window.addEventListener('load', () => {
 			sessions.stillPlaying();
 		}
 	}, 60 * 1000);
-	startAutoIdentify();
+	acrCloud.loadCredentials().then(() => {
+		panel.refresh(); // The Song tab depends on whether there are any
+		startAutoIdentify();
+	});
 	updates.start(() => BaseVisualiser.hasUnsavedChanges());
 	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');
 });

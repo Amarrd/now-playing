@@ -5,6 +5,37 @@ const clearLocal = false;
 const NOT_FOUND = 1001; // Status code when the lookup worked, but nothing matched
 const LIMIT_REACHED = 3003; // Status code when the account has used up its lookups
 
+let fileCredentials = null; // From environment.json, if there is one
+
+// For development: reads the credentials from environment.json, which git ignores, so they don't have to be typed in.
+// Fetched while running rather than with require, which would copy them into bundle.js and fail to build without the file
+async function loadCredentials() {
+	if (!['127.0.0.1', 'localhost'].includes(location.hostname)) {
+		return; // The live site doesn't have the file
+	}
+	try {
+		const response = await fetch('environment.json', { cache: 'no-store' });
+		if (!response.ok) {
+			return; // No file, so they're entered in the app as usual
+		}
+		const { accessKey, accessSecret } = await response.json();
+		if (accessKey && accessSecret) {
+			fileCredentials = { accessKey, accessSecret };
+			console.log('Using the ACRCloud credentials in environment.json');
+		}
+	} catch (error) {
+		console.warn('Could not read environment.json:', error);
+	}
+}
+
+// The file's come before any entered in the app
+function getCredentials() {
+	return fileCredentials || {
+		accessKey: localStorage.getItem('accessKey'),
+		accessSecret: localStorage.getItem('accessSecret'),
+	};
+}
+
 function credentialsRequired() {
 	if (clearLocal) {
 		localStorage.removeItem('accessKey');
@@ -12,9 +43,7 @@ function credentialsRequired() {
 		return true;
 	}
 
-	let accessKey = localStorage.getItem('accessKey');
-	let accessSecret = localStorage.getItem('accessSecret');
-
+	const { accessKey, accessSecret } = getCredentials();
 	return !accessKey || !accessSecret;
 }
 
@@ -117,8 +146,7 @@ function limitReachedToday() {
 
 async function identify(data, cb) {
 	try {
-		const accessKey = localStorage.getItem('accessKey');
-		const accessSecret = localStorage.getItem('accessSecret');
+		const { accessKey, accessSecret } = getCredentials();
 		const timestamp = new Date().getTime() / 1000;
 
 		const stringToSign = buildStringToSign('POST',
@@ -186,4 +214,4 @@ function logResponse(body) {
 	})));
 }
 
-module.exports = { logResponse, LIMIT_REACHED, NOT_FOUND, rememberLimitReached, forgetLimitReached, limitReachedToday, identify, credentialsRequired, createCredentialsDialogue }
+module.exports = { logResponse, LIMIT_REACHED, NOT_FOUND, rememberLimitReached, forgetLimitReached, limitReachedToday, identify, loadCredentials, credentialsRequired, createCredentialsDialogue }

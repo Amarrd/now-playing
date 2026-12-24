@@ -9,6 +9,13 @@ const BUTTONS = {
     view: 8, menu: 9, leftStickClick: 10, rightStickClick: 11,
     up: 12, down: 13, left: 14, right: 15,
 };
+// What they're called on the controller, for showing on screen
+const BUTTON_NAMES = {
+    a: 'A', b: 'B', x: 'X', y: 'Y',
+    leftBumper: 'LB', rightBumper: 'RB', leftTrigger: 'LT', rightTrigger: 'RT',
+    view: 'View', menu: 'Menu', leftStickClick: 'Left stick click', rightStickClick: 'Right stick click',
+    up: '↑', down: '↓', left: '←', right: '→',
+};
 const PRESS_LEVEL = 0.5; // How far a trigger or stick has to move to count as pressed...
 const RELEASE_LEVEL = 0.35; // ...and come back to be let go. The gap stops it flickering between the two
 const REPEAT_DELAY_MS = 400;
@@ -61,4 +68,4 @@ function start(onPress) {
     loop();
 }
 
-module.exports = { start };
+module.exports = { start, BUTTON_NAMES };

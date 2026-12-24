@@ -481,6 +481,11 @@ body {
     cursor: pointer;
 }
 
+/* Or it would leave a gap above the tabs */
+.panel-header:empty {
+    display: none;
+}
+
 /* Or display: flex would show it */
 .panel-tabs[hidden] {
     display: none;
@@ -749,6 +754,21 @@ body {
 
 .song-album {
     font-style: italic;
+}
+
+.control-mapping {
+    padding: 8px 12px;
+}
+
+/* The same width for every row, so the descriptions line up. Keeps its capitals, to match what's printed on the controller */
+.mapping-button {
+    flex: 0 0 160px;
+    text-transform: none;
+}
+
+.mapping-does {
+    flex: 1;
+    color: var(--text-muted);
 }
 
 .choice-picker {
