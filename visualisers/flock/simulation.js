@@ -8,8 +8,8 @@
 // Rises in the bass or volume swerve the whole flock left, then right the next time.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
 //
-// Birds also pass on a ripple, used for colour: on each swell that swerves the flock, the bird at the front lights up,
-// and each bird lights up a moment after it sees a neighbour do so. Like the dark waves that pass through starling flocks.
+// Birds also pass on a ripple, used for colour: with each swerve, a bird somewhere in the flock lights up, and each bird
+// lights up a moment after it sees a neighbour do so. Like the dark waves that pass through starling flocks.
 
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
@@ -35,11 +35,8 @@ const USUAL_BASS_SECONDS = 1.5; // How long it takes to get used to steady bass
 const EDGE = 1.8; // Where the edge is, compared with the typical distance from the centre
 const CELLS = 16384; // Must be a power of 2
 const RIPPLE_JITTER = 0.6; // How much birds differ in how quickly they pass the ripple on, so its front isn't a perfect sphere
-// How long a bird waits before it can light up again, compared with the time a ripple takes to cross. Any shorter, and a
-// ripple can find its way back round to birds that have recovered, and go on circling the flock
-const RIPPLE_REST = 1;
-const RIPPLE_START = 1;
-const RIPPLE_BODY = 1.2; // The main body of the flock, compared with the typical distance from the centre // Birds this close to the first one, compared with how far they can see, light up with it
+const RIPPLE_START = 1; // Birds this close to the first one, compared with how far they can see, light up with it
+const RIPPLE_BODY = 1.2; // The main body of the flock, compared with the typical distance from the centre
 
 // What to multiply by. amount: how much of the range to use, 0 to 1
 function stirred([quietest, fullest], fullness, amount) {
@@ -63,7 +60,6 @@ class Flock {
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
         this.clock = 0; // Seconds, for the ripple
         this.rippleDue = false;
-        this.ripples = 0; // How many there have been. Each ripple's number is the count when it started
     }
 
     // Each array holds x, y, z for the first bird, then the second, and so on. Much faster than an object for each bird
@@ -80,9 +76,13 @@ class Flock {
         const litAt = new Float32Array(count).fill(-Infinity); // When each bird last lit up with a ripple, by this.clock
         litAt.set((this.litAt || litAt).subarray(0, Math.min(before, count)));
         this.litAt = litAt;
-        const carried = new Int32Array(count); // The number of the last ripple each bird passed on
+        // When the last ripple each bird passed on had started, by this.clock. Also tells one ripple from another
+        const carried = new Float32Array(count).fill(-Infinity);
         carried.set((this.carried || carried).subarray(0, Math.min(before, count)));
         this.carried = carried;
+        const strengths = new Float32Array(count); // How strongly each bird lit up, 0 to 1
+        strengths.set((this.strengths || strengths).subarray(0, Math.min(before, count)));
+        this.strengths = strengths;
         const delays = new Float32Array(count); // How slow each bird is to pass the ripple on, compared with the others
         delays.set((this.delays || delays).subarray(0, Math.min(before, count)));
         for (let bird = before; bird < count; bird++) {
@@ -155,40 +155,37 @@ class Flock {
         }
     }
 
-    // Lights up the bird furthest ahead, along the way the flock is heading, and the birds right beside it. Only from the
-    // main body of the flock: a straggler out in front has no one near it to pass the ripple on to
+    // Lights up a bird picked at random, and the birds right beside it. Only from the main body of the flock: a straggler
+    // has no one near it to pass the ripple on to
     startRipple(sight) {
-        const { positions, velocities, centre } = this;
-        let headX = 0, headY = 0, headZ = 0;
-        for (let i = 0; i < this.count * 3; i += 3) {
-            headX += velocities[i]; headY += velocities[i + 1]; headZ += velocities[i + 2];
-        }
-        let front = -1, furthest = -Infinity;
+        const { positions, centre } = this;
         const body = this.spread * RIPPLE_BODY;
+        const candidates = [];
         for (let bird = 0; bird < this.count; bird++) {
             const i = bird * 3;
-            if (Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) > body) {
-                continue;
-            }
-            const ahead = (positions[i] - centre[0]) * headX + (positions[i + 1] - centre[1]) * headY + (positions[i + 2] - centre[2]) * headZ;
-            if (ahead > furthest) {
-                furthest = ahead;
-                front = bird;
+            if (Math.hypot(positions[i] - centre[0], positions[i + 1] - centre[1], positions[i + 2] - centre[2]) <= body) {
+                candidates.push(bird);
             }
         }
-        if (front === -1) {
+        if (candidates.length === 0) {
             return;
         }
-        this.ripples++;
-        const f = front * 3;
+        const f = candidates[Math.floor(Math.random() * candidates.length)] * 3;
         const reach = sight * RIPPLE_START;
         for (let bird = 0; bird < this.count; bird++) {
             const i = bird * 3;
             if (Math.hypot(positions[i] - positions[f], positions[i + 1] - positions[f + 1], positions[i + 2] - positions[f + 2]) <= reach) {
                 this.litAt[bird] = this.clock;
-                this.carried[bird] = this.ripples;
+                this.carried[bird] = this.clock;
+                this.strengths[bird] = 1;
             }
         }
+    }
+
+    // How lit up a bird is now, from 0 to 1. fade: seconds
+    glowOf(bird, fade) {
+        const left = Math.max(1 - (this.clock - this.litAt[bird]) / fade, 0);
+        return this.strengths[bird] * left * left;
     }
 
     // How long a bird waits, on average, after seeing a neighbour light up. rippleSeconds: how long a ripple takes to cross
@@ -198,11 +195,12 @@ class Flock {
     }
 
     // spacing: how far apart birds like to be. roaming: a distance. turnTime: seconds. rippleSeconds: how long a ripple
-    // takes to cross the flock, or 0 for none. wind and homing: how strong they are. The other settings: 0 to 100.
+    // takes to cross the flock, or 0 for none. reach: how much of the way across it gets, where 100 is no limit.
+    // fade: how long a bird stays lit, in seconds. wind and homing: how strong they are. The other settings: 0 to 100.
     // bass, fullness and swell: 0 to 1
     update(elapsed, {
         spacing, speed: usualSpeed, together, follow, wind: usualWind = WIND, homing: usualHoming = HOMING, roaming = ROAMING_DISTANCE,
-        stir = 0, swerve = 0, turnTime = TURN_SECONDS, bassWave = 0, rippleSeconds = 0,
+        stir = 0, swerve = 0, turnTime = TURN_SECONDS, bassWave = 0, rippleSeconds = 0, reach = 100, fade = 0.4,
     }, { bass = 0, fullness = 0, swell = 0 } = {}) {
         const faster = stirred(SPEED_RANGE, fullness, stir / 100);
         const speed = usualSpeed * faster;
@@ -223,7 +221,9 @@ class Flock {
         }
         this.rippleDue = false;
         const rippleDelay = this.rippleDelay(rippleSeconds, sight);
-        const { litAt, carried, delays, clock } = this;
+        // Ripples all travel at the same speed, so how long one has been going says how far it has got
+        const longest = reach < 100 ? rippleSeconds * reach / 100 : Infinity;
+        const { litAt, carried, strengths, delays, clock } = this;
         const bassPush = BASS_PUSH * bassWave / 100 * speed / 50; // Less for slow birds, or it would throw them about
         const [centreX, centreY, centreZ] = this.centre;
         const edge = this.spread * EDGE;
@@ -242,11 +242,10 @@ class Flock {
             let sumX = 0, sumY = 0, sumZ = 0; // Where the neighbours are, from here
             let headX = 0, headY = 0, headZ = 0; // Where they're going
             let awayX = 0, awayY = 0, awayZ = 0;
-            // A bird lights up once a neighbour has been lit for its delay, unless it lit up itself not long ago
+            // A bird lights up once a neighbour has been lit for its delay
             const delay = rippleDelay * delays[bird];
-            const ready = rippling && clock - litAt[bird] > rippleSeconds * RIPPLE_REST;
             const catchWindow = Math.max(delay, seconds * 2); // At least two frames, so a slow frame can't miss it
-            let caught = 0; // The number of the ripple it catches, if any
+            let caught = -Infinity; // When the ripple it catches had started, if any
 
             // Starts from a random cell. Otherwise, in a crowd, birds would always notice the ones on the same side
             const start = Math.floor(Math.random() * 27);
@@ -262,11 +261,10 @@ class Flock {
                         continue;
                     }
                     seen++;
-                    // Only a newer ripple than its last. When ripples run into each other, a broken piece can find its way
-                    // back round to birds that have rested, and would go on circling the flock long after the music stops
-                    if (ready && carried[other] > carried[bird]) {
+                    // Only a newer ripple than its last, so each ripple passes a bird once and can't go on circling the flock
+                    if (rippling && carried[other] > carried[bird] && clock - carried[other] < longest) {
                         const lit = clock - litAt[other];
-                        // Not too long ago either, or one lit at the far end of the last ripple would set it off again
+                        // Not too long ago either, or a bird the ripple missed could light up well after it has gone by
                         if (lit >= delay && lit < delay + catchWindow) {
                             caught = Math.max(caught, carried[other]);
                         }
@@ -280,7 +278,11 @@ class Flock {
                 }
             }
 
-            if (caught > 0) {
+            if (caught > -Infinity) {
+                // Full strength for the first half of the way, then weaker, so a short ripple has a soft edge. Never less
+                // than what's left of the last one, or a weak ripple would make a bright bird suddenly go dim
+                const strength = Math.min(2 * (1 - (clock - caught) / longest), 1);
+                strengths[bird] = Math.max(strength, this.glowOf(bird, fade));
                 litAt[bird] = clock;
                 carried[bird] = caught;
             }

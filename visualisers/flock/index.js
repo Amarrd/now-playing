@@ -82,6 +82,10 @@ class FlockVisualiser extends BaseVisualiser {
                 min: 0.3, max: 3, step: 0.1, default: 1, format: seconds => `${seconds} s`,
             },
             {
+                key: 'reach', label: 'Ripple reach', type: 'slider', tab: 'Colour', visible: () => this.rippling,
+                min: 10, max: 100, step: 5, default: 100, format: share => share === 100 ? 'Full' : percent(share),
+            },
+            {
                 key: 'fade', label: 'Ripple fade', type: 'slider', tab: 'Colour', visible: () => this.rippling,
                 min: 0.1, max: 2, step: 0.05, default: 0.4, format: seconds => `${seconds} s`,
             },
@@ -178,8 +182,7 @@ class FlockVisualiser extends BaseVisualiser {
     // Each bird is [red, green, blue], and only good until the next one is worked out
     colourOf(bird) {
         const { hue, hueShift, fade } = this.profile;
-        const left = Math.max(1 - (this.flock.clock - this.flock.litAt[bird]) / fade, 0);
-        const shift = left * left * hueShift;
+        const shift = this.flock.glowOf(bird, fade) * hueShift;
         if (this.fromHue) {
             return hslToRgb(hue + shift, SATURATION, LIGHTNESSES[bird % LIGHTNESSES.length], this.rgb);
         }
