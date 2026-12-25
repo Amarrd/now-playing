@@ -5,7 +5,7 @@
 // everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
 //
 // The music can change three things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
-// Rises in the bass or volume swerve the whole flock left or right, and it swings back as they fade.
+// Rises in the bass or volume swerve the whole flock left, then right the next time.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
 //
 // Birds also pass on a ripple, used for colour: on each swell that swerves the flock, the bird at the front lights up,
@@ -15,20 +15,18 @@ const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
 const SIGHT = 2; // How far birds can see, compared with how far apart they like to be
 const PERSONAL_SPACE = 30; // How firmly birds avoid each other
-const WIND = 4;
-const HOMING = 9;
-const ROAMING_DISTANCE = 20; // How far from the wandering point they go before turning back in earnest
+// These three, and TURN_SECONDS below, are where their sliders start. The settings are in index.js
+const WIND = 7;
+const HOMING = 6; // How firmly birds turn back towards the wandering point
+const ROAMING_DISTANCE = 35; // How far from the wandering point they go before turning back in earnest
 const WANDER_DISTANCE = 12;
 const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't jump ahead
 // With Stir with volume at 100: what speed and wind are multiplied by in the quietest music, and the fullest
 const SPEED_RANGE = [0.6, 2];
 const WIND_RANGE = [0.5, 4];
-const SWERVE_ANGLE = Math.PI * 0.4; // How far the biggest swell would turn the flock, with Swerve at 100. Most fade before they get there
-const SWERVE_SECONDS = 0.15; // How long a turn takes. Shorter is more of a jolt, longer is more of a sway
-// When swells are skipped, the ones that aren't turn the flock further, and for longer
-const BIG_TURN_ANGLE = Math.PI * 0.55; // With Swerve at 100
-const BIG_TURN_SECONDS = 1.2;
-const SWELL_STARTS = 0.3; // Smaller ones still turn the flock a little, but don't change which way the next one goes
+const TURN_ANGLE = Math.PI; // How far a swell turns the flock, with Swerve at 100
+const TURN_SECONDS = 0.5; // How long a turn takes. Shorter is more of a jolt, longer is more of a sway
+const SWELL_STARTS = 0.3; // Smaller ones don't turn the flock
 const SWELL_ENDS = 0.1;
 const BASS_PUSH = 40; // With Bass wave at 100 and Speed at 50
 const WAVE_SECONDS = 0.3; // How long a bass note takes to reach the edge. Much longer and it stops looking in time
@@ -58,12 +56,9 @@ class Flock {
         this.resize(0);
         this.firstInCell = new Int32Array(CELLS);
         this.usualBass = 0;
-        this.swerve = 0; // How far the flock is turned at the moment, in radians. Below 0 is the other way
-        this.side = 1; // Which way the next swell turns it: 1 or -1
         this.swelling = false;
-        this.skipped = Infinity; // Swells since the last big turn. The first one always counts
-        this.turnTime = Infinity; // Since the last big turn started
-        this.bigTurnSide = 1;
+        this.sinceTurn = Infinity; // Seconds since the last turn started
+        this.side = 1; // Which way the flock last turned: 1 or -1
         this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
         this.clock = 0; // Seconds, for the ripple
@@ -117,39 +112,26 @@ class Flock {
         return (x * 73856093 ^ y * 19349663 ^ z * 83492791) & (CELLS - 1);
     }
 
-    // Returns how fast the whole flock is turning, in radians a second. skip: how many swells to ignore between swerves.
-    // With none, it turns with each swell and back again as it fades. Otherwise one swell starts a bigger turn, which
-    // plays out in full and leaves the flock going a new way
-    updateSwerve(seconds, swell, amount, skip) {
-        this.turnTime += seconds;
-        // Each swell goes the other way to the last, or the flock would keep leaning to one side
+    // Returns how fast the whole flock is turning, in radians a second. A swell starts a turn, which then plays out in full
+    // whatever the music does. Swells that come before it has finished are ignored
+    updateSwerve(seconds, swell, amount, turnSeconds) {
+        this.sinceTurn += seconds;
         if (!this.swelling && swell > SWELL_STARTS) {
             this.swelling = true;
-            this.skipped++;
-            // A ripple goes with each swerve, so it skips the same swells
-            this.rippleDue = skip === 0;
-            if (skip > 0 && this.skipped > skip && this.turnTime >= BIG_TURN_SECONDS) {
-                this.rippleDue = true;
-                this.skipped = 0;
-                this.turnTime = 0;
-                this.bigTurnSide = -this.bigTurnSide;
+            if (this.sinceTurn >= turnSeconds) {
+                this.sinceTurn = 0;
+                this.side = -this.side; // The other way to the last, or the flock would keep leaning to one side
+                this.rippleDue = true; // A ripple goes with each turn
             }
         } else if (this.swelling && swell < SWELL_ENDS) {
-            // Changes over once the last one has faded, when there's hardly any turn left to undo
             this.swelling = false;
-            this.side = -this.side;
         }
-
-        const target = skip > 0 ? 0 : this.side * swell * amount * SWERVE_ANGLE;
-        const turn = (target - this.swerve) * (1 - Math.exp(-seconds / SWERVE_SECONDS));
-        this.swerve += turn;
-        let turning = seconds > 0 ? turn / seconds : 0;
-        if (this.turnTime < BIG_TURN_SECONDS && skip > 0) {
-            // Starts gently, is fastest half way and ends gently. Adds up to the whole angle
-            const ease = 1 - Math.cos(2 * Math.PI * this.turnTime / BIG_TURN_SECONDS);
-            turning += this.bigTurnSide * amount * BIG_TURN_ANGLE * ease / BIG_TURN_SECONDS;
+        if (this.sinceTurn >= turnSeconds) {
+            return 0;
         }
-        return turning;
+        // Starts gently, is fastest half way and ends gently. Adds up to the whole angle
+        const ease = 1 - Math.cos(2 * Math.PI * this.sinceTurn / turnSeconds);
+        return this.side * amount * TURN_ANGLE * ease / turnSeconds;
     }
 
     // Starts the latest bass in the middle, and moves what was already there outwards
@@ -209,13 +191,17 @@ class Flock {
         return rippleSeconds * sight / (2 * this.spread * EDGE);
     }
 
-    // spacing: how far apart birds like to be. swerveSkip: a number of swells. rippleSeconds: how long a ripple takes to
-    // cross the flock, or 0 for none. The other settings: 0 to 100. bass, fullness and swell: 0 to 1
-    update(elapsed, { spacing, speed: usualSpeed, together, follow, stir = 0, swerve = 0, swerveSkip = 0, bassWave = 0, rippleSeconds = 0 }, { bass = 0, fullness = 0, swell = 0 } = {}) {
+    // spacing: how far apart birds like to be. roaming: a distance. turnTime: seconds. rippleSeconds: how long a ripple
+    // takes to cross the flock, or 0 for none. wind and homing: how strong they are. The other settings: 0 to 100.
+    // bass, fullness and swell: 0 to 1
+    update(elapsed, {
+        spacing, speed: usualSpeed, together, follow, wind: usualWind = WIND, homing: usualHoming = HOMING, roaming = ROAMING_DISTANCE,
+        stir = 0, swerve = 0, turnTime = TURN_SECONDS, bassWave = 0, rippleSeconds = 0,
+    }, { bass = 0, fullness = 0, swell = 0 } = {}) {
         const faster = stirred(SPEED_RANGE, fullness, stir / 100);
         const speed = usualSpeed * faster;
-        const wind = WIND * stirred(WIND_RANGE, fullness, stir / 100);
-        const homing = HOMING * faster ** 2; // Turning back at twice the speed takes four times the push. Without it, the flock would spread out of view
+        const wind = usualWind * stirred(WIND_RANGE, fullness, stir / 100);
+        const homing = usualHoming * faster ** 2; // Turning back at twice the speed takes four times the push. Without it, the flock would spread out of view
         const seconds = Math.min(elapsed, LONGEST_STEP);
         const sight = spacing * SIGHT;
         const cruising = CRUISING_SPEED * speed / 50;
@@ -223,7 +209,7 @@ class Flock {
         this.time += seconds * speed / 50;
         this.fillCells(sight);
         this.moveWave(elapsed, bass);
-        const turning = this.updateSwerve(seconds, swell, swerve / 100, swerveSkip);
+        const turning = this.updateSwerve(seconds, swell, swerve / 100, turnTime);
         this.clock += seconds;
         const rippling = rippleSeconds > 0;
         if (this.rippleDue && rippling) {
@@ -298,7 +284,7 @@ class Flock {
             // Turns back harder the further it has strayed. A steady pull would squash the flock into a ball
             const homeX = targetX - x, homeY = (targetY - y) * 1.5, homeZ = targetZ - z;
             const strayed = Math.hypot(homeX, homeY, homeZ) || 1;
-            const home = homing * Math.min(strayed / ROAMING_DISTANCE, 1.5) ** 2 / strayed;
+            const home = homing * Math.min(strayed / roaming, 1.5) ** 2 / strayed;
             pushX += homeX * home; pushY += homeY * home; pushZ += homeZ * home;
             if (seen > 0) {
                 const pull = together / 100 * 1.6 / seen;
@@ -354,4 +340,4 @@ class Flock {
     }
 }
 
-module.exports = { Flock, CRUISING_SPEED, EDGE };
+module.exports = { Flock, CRUISING_SPEED, EDGE, WIND, HOMING, ROAMING_DISTANCE, TURN_SECONDS };

@@ -2,7 +2,8 @@ const BaseVisualiser = require('../baseVisualiser');
 const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const gradientSettings = require('../gradientSettings');
-const { Flock, EDGE } = require('./simulation');
+const utils = require('../../utils');
+const { Flock, EDGE, WIND, HOMING, ROAMING_DISTANCE, TURN_SECONDS } = require('./simulation');
 const Swell = require('./swell');
 const { Darts, toRgb, toHsl, hslToRgb } = require('./darts.mjs');
 
@@ -17,6 +18,9 @@ const LIGHT_KEYS = {
 };
 
 const percent = value => `${value}%`;
+
+// Shows a slider's range as 1 to 10. The profile keeps the real value, which is what the simulation uses
+const outOfTen = (min, max) => value => Number(utils.map(value, min, max, 1, 10).toFixed(1));
 
 function gradientOf(profile) {
     return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
@@ -48,9 +52,18 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'speed', label: 'Speed', type: 'slider', tab: 'Motion', min: 10, max: 100, step: 5, default: 50 },
             { key: 'together', label: 'Stay together', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
             { key: 'follow', label: 'Follow each other', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 50 },
+            { key: 'wind', label: 'Wind', type: 'slider', tab: 'Motion', min: 1, max: 15, step: 0.5, default: WIND, format: outOfTen(1, 15) },
+            { key: 'homing', label: 'Homing', type: 'slider', tab: 'Motion', min: 1, max: 10, step: 0.5, default: HOMING },
+            {
+                key: 'roaming', label: 'Roaming distance', type: 'slider', tab: 'Motion', min: 10, max: 50, default: ROAMING_DISTANCE,
+                format: outOfTen(10, 50),
+            },
             { key: 'stir', label: 'Stir with volume', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'swerve', label: 'Swerve', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
-            { key: 'swerveSkip', label: 'Swells to skip', type: 'slider', tab: 'Motion', min: 0, max: 8, default: 0 },
+            {
+                key: 'turnTime', label: 'Turn time', type: 'slider', tab: 'Motion', min: 0.1, max: 1, step: 0.05, default: TURN_SECONDS,
+                format: seconds => `${seconds} s`,
+            },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             {
