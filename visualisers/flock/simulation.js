@@ -63,6 +63,7 @@ class Flock {
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
         this.clock = 0; // Seconds, for the ripple
         this.rippleDue = false;
+        this.ripples = 0; // How many there have been. Each ripple's number is the count when it started
     }
 
     // Each array holds x, y, z for the first bird, then the second, and so on. Much faster than an object for each bird
@@ -79,6 +80,9 @@ class Flock {
         const litAt = new Float32Array(count).fill(-Infinity); // When each bird last lit up with a ripple, by this.clock
         litAt.set((this.litAt || litAt).subarray(0, Math.min(before, count)));
         this.litAt = litAt;
+        const carried = new Int32Array(count); // The number of the last ripple each bird passed on
+        carried.set((this.carried || carried).subarray(0, Math.min(before, count)));
+        this.carried = carried;
         const delays = new Float32Array(count); // How slow each bird is to pass the ripple on, compared with the others
         delays.set((this.delays || delays).subarray(0, Math.min(before, count)));
         for (let bird = before; bird < count; bird++) {
@@ -175,12 +179,14 @@ class Flock {
         if (front === -1) {
             return;
         }
+        this.ripples++;
         const f = front * 3;
         const reach = sight * RIPPLE_START;
         for (let bird = 0; bird < this.count; bird++) {
             const i = bird * 3;
             if (Math.hypot(positions[i] - positions[f], positions[i + 1] - positions[f + 1], positions[i + 2] - positions[f + 2]) <= reach) {
                 this.litAt[bird] = this.clock;
+                this.carried[bird] = this.ripples;
             }
         }
     }
@@ -217,7 +223,7 @@ class Flock {
         }
         this.rippleDue = false;
         const rippleDelay = this.rippleDelay(rippleSeconds, sight);
-        const { litAt, delays, clock } = this;
+        const { litAt, carried, delays, clock } = this;
         const bassPush = BASS_PUSH * bassWave / 100 * speed / 50; // Less for slow birds, or it would throw them about
         const [centreX, centreY, centreZ] = this.centre;
         const edge = this.spread * EDGE;
@@ -240,7 +246,7 @@ class Flock {
             const delay = rippleDelay * delays[bird];
             const ready = rippling && clock - litAt[bird] > rippleSeconds * RIPPLE_REST;
             const catchWindow = Math.max(delay, seconds * 2); // At least two frames, so a slow frame can't miss it
-            let catches = false;
+            let caught = 0; // The number of the ripple it catches, if any
 
             // Starts from a random cell. Otherwise, in a crowd, birds would always notice the ones on the same side
             const start = Math.floor(Math.random() * 27);
@@ -256,10 +262,14 @@ class Flock {
                         continue;
                     }
                     seen++;
-                    if (ready) {
+                    // Only a newer ripple than its last. When ripples run into each other, a broken piece can find its way
+                    // back round to birds that have rested, and would go on circling the flock long after the music stops
+                    if (ready && carried[other] > carried[bird]) {
                         const lit = clock - litAt[other];
                         // Not too long ago either, or one lit at the far end of the last ripple would set it off again
-                        catches ||= lit >= delay && lit < delay + catchWindow;
+                        if (lit >= delay && lit < delay + catchWindow) {
+                            caught = Math.max(caught, carried[other]);
+                        }
                     }
                     sumX += dx; sumY += dy; sumZ += dz;
                     headX += velocities[o]; headY += velocities[o + 1]; headZ += velocities[o + 2];
@@ -270,8 +280,9 @@ class Flock {
                 }
             }
 
-            if (catches) {
+            if (caught > 0) {
                 litAt[bird] = clock;
+                carried[bird] = caught;
             }
 
             // In a crowd only some cells get looked in, so allow for the birds that weren't seen
