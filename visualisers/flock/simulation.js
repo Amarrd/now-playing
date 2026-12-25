@@ -296,9 +296,7 @@ class Flock {
             const tooStrong = Math.hypot(pushX, pushY, pushZ) / strongest;
             const scale = tooStrong > 1 ? 1 / tooStrong : 1;
             pushes[i] = pushX * scale; pushes[i + 1] = pushY * scale; pushes[i + 2] = pushZ * scale;
-            // The music's pushes are added after the limit, or birds already turning hard would miss them.
-            // Pushing at right angles to where a bird is going turns it without changing its speed, and makes it lean
-            pushes[i] += vz * turning; pushes[i + 2] -= vx * turning;
+            // Added after the limit, or birds already turning hard would miss it. Swerve comes later still, in move()
             if (bassPush > 0) {
                 const outX = x - centreX, outY = y - centreY, outZ = z - centreZ;
                 const out = Math.hypot(outX, outY, outZ) / edge; // 0 in the middle, 1 at the edge
@@ -308,17 +306,22 @@ class Flock {
                 pushes[i] += outX * push; pushes[i + 1] += outY * push; pushes[i + 2] += outZ * push;
             }
         }
-        this.move(seconds, cruising);
+        this.move(seconds, cruising, turning);
     }
 
-    // Separate from working out the pushes, so every bird reacts to the same moment
-    move(seconds, cruising) {
+    // Separate from working out the pushes, so every bird reacts to the same moment. turning: from updateSwerve
+    move(seconds, cruising, turning) {
         const { positions, velocities, pushes } = this;
+        const cos = Math.cos(turning * seconds), sin = Math.sin(turning * seconds);
         const middle = [0, 0, 0];
         for (let i = 0; i < this.count * 3; i += 3) {
-            let vx = velocities[i] + pushes[i] * seconds;
+            const beforeX = velocities[i], beforeZ = velocities[i + 2];
+            // Swerve turns each bird by the exact angle. As a push, a quick turn would speed birds up, enough to scatter them
+            let vx = beforeX * cos + beforeZ * sin + pushes[i] * seconds;
             let vy = velocities[i + 1] + pushes[i + 1] * seconds;
-            let vz = velocities[i + 2] + pushes[i + 2] * seconds;
+            let vz = beforeZ * cos - beforeX * sin + pushes[i + 2] * seconds;
+            // The push it would have taken. Only used to make birds lean into the turn
+            pushes[i] += beforeZ * turning; pushes[i + 2] -= beforeX * turning;
             // Birds can't stop or hover, so ease back towards cruising speed
             const now = Math.hypot(vx, vy, vz) || 1;
             const eased = 1 + (cruising / now - 1) * (1 - Math.exp(-seconds * 1.5));
