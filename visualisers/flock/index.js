@@ -26,7 +26,7 @@ function gradientOf(profile) {
     return new Gradient().setColorGradient(...profile.gradientColours).setMidpoint(GRADIENT_STEPS).getColors();
 }
 
-// A flock of paper darts in 3D. The music changes how they fly, and can change their colour
+// A flock of paper darts, fish or swallows in 3D. The music changes how they fly, and can change their colour
 class FlockVisualiser extends BaseVisualiser {
     static title = 'Flock';
     static defaultProfiles = require('./defaultProfiles.json');
@@ -46,8 +46,13 @@ class FlockVisualiser extends BaseVisualiser {
 
     get settings() {
         return [
-            { key: 'birds', label: 'Birds', type: 'slider', tab: 'Shape', min: 250, max: 5000, step: 250, default: 3000 },
-            { key: 'birdSize', label: 'Bird size', type: 'slider', tab: 'Shape', min: 0.1, max: 2, step: 0.05, default: 1.2 },
+            {
+                key: 'shape', label: 'Shape', type: 'choice', tab: 'Shape', default: 'dart',
+                options: [{ value: 'dart', label: 'Dart' }, { value: 'fish', label: 'Fish' }, { value: 'swallow', label: 'Swallow' }],
+            },
+            { key: 'birds', label: 'Count', type: 'slider', tab: 'Shape', min: 250, max: 5000, step: 250, default: 3000 },
+            { key: 'birdSize', label: 'Size', type: 'slider', tab: 'Shape', min: 0.1, max: 2, step: 0.05, default: 1.2 },
+            { key: 'sizeVariation', label: 'Size variation', type: 'slider', tab: 'Shape', min: 0, max: 100, step: 5, default: 0 },
             { key: 'spacing', label: 'Spacing', type: 'slider', tab: 'Shape', min: 1, max: 4, step: 0.1, default: 1.6 },
             { key: 'distance', label: 'Distance', type: 'slider', tab: 'Shape', min: 10, max: 120, step: 5, default: 40 },
             { key: 'speed', label: 'Speed', type: 'slider', tab: 'Motion', min: 10, max: 100, step: 5, default: 50 },
@@ -66,6 +71,11 @@ class FlockVisualiser extends BaseVisualiser {
                 format: seconds => `${seconds} s`,
             },
             { key: 'bassWave', label: 'Bass wave', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
+            // How fast they beat isn't a setting, as it follows each bird's speed
+            {
+                key: 'movement', label: 'Tail and wing movement', type: 'slider', tab: 'Motion', visible: () => this.profile.shape !== 'dart',
+                min: 0, max: 100, step: 5, default: 50,
+            },
             { key: 'orbit', label: 'Camera drift', type: 'slider', tab: 'Motion', min: -10, max: 10, default: 2 },
             {
                 key: 'baseColour', label: 'Base colour', type: 'choice', tab: 'Colour', default: 'gradient',
@@ -77,6 +87,11 @@ class FlockVisualiser extends BaseVisualiser {
             {
                 key: 'hueShift', label: 'Ripple hue shift', type: 'slider', tab: 'Colour', min: -360, max: 360, step: 5, default: 0,
                 format: degrees => degrees === 0 ? 'Off' : `${degrees}°`,
+            },
+            // Towards white, or towards black below 0
+            {
+                key: 'lightnessShift', label: 'Ripple lightness shift', type: 'slider', tab: 'Colour', min: -100, max: 100, step: 5, default: 0,
+                format: amount => amount === 0 ? 'Off' : percent(amount),
             },
             {
                 key: 'rippleTime', label: 'Ripple time', type: 'slider', tab: 'Colour', visible: () => this.rippling,
@@ -100,7 +115,6 @@ class FlockVisualiser extends BaseVisualiser {
                 key: 'backgroundLightness', label: 'Background lightness', type: 'slider', tab: 'Colour', min: 0, max: 100, default: 0,
                 format: percent, background: () => this.backgroundRange([null, 0], [null, 50], [null, 100]),
             },
-            { key: 'shading', label: 'Nose to tail shading', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 0 },
             { key: 'variation', label: 'Lightness variation', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 0 },
             { key: 'roughness', label: 'Roughness', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 100 },
             { key: 'metalness', label: 'Metalness', type: 'slider', tab: 'Material', min: 0, max: 100, step: 5, default: 0 },
@@ -119,6 +133,11 @@ class FlockVisualiser extends BaseVisualiser {
         ];
     }
 
+    get background() {
+        const { backgroundHue, backgroundSaturation, backgroundLightness } = this.profile;
+        return `hsl(${backgroundHue}, ${backgroundSaturation}%, ${backgroundLightness}%)`;
+    }
+
     // How a slider's bar is coloured: the background's hue going through these [saturation, lightness] pairs. A null saturation
     // is the current one
     backgroundRange(...stops) {
@@ -127,9 +146,9 @@ class FlockVisualiser extends BaseVisualiser {
         return `linear-gradient(to right, ${colours.join(', ')})`;
     }
 
-    // A ripple that doesn't change the hue wouldn't show, so 0 turns it off
+    // A ripple that changes neither wouldn't show, so having both at 0 turns it off
     get rippling() {
-        return this.profile.hueShift !== 0;
+        return this.profile.hueShift !== 0 || this.profile.lightnessShift !== 0;
     }
 
     // Whether the birds' resting colour is the Hue setting, not the gradient
@@ -141,12 +160,14 @@ class FlockVisualiser extends BaseVisualiser {
         this.gradientArray = gradientOf(this.profile);
         this.darts.setLights(this.profile.softness / 100, this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);
         this.darts.setMaterial(this.profile.roughness / 100, this.profile.metalness / 100);
-        this.darts.setShading(this.profile.shading / 100);
         const { backgroundHue, backgroundSaturation, backgroundLightness, reflections } = this.profile;
         this.darts.setBackground(backgroundHue, backgroundSaturation / 100, backgroundLightness / 100, reflections / 100);
-        if (this.flock.count !== this.profile.birds) {
-            this.flock.resize(this.profile.birds);
-            this.darts.setCount(this.profile.birds);
+        this.darts.setMovement(this.profile.movement / 100);
+        const { shape, birds } = this.profile;
+        if (this.flock.count !== birds || this.shape !== shape) {
+            this.shape = shape;
+            this.flock.resize(birds);
+            this.darts.setBirds(shape, birds);
         }
     }
 
@@ -171,7 +192,7 @@ class FlockVisualiser extends BaseVisualiser {
             this.colours = this.gradientArray.map(toRgb);
             this.gradientHsl = this.gradientArray.map(toHsl);
         }
-        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird), profile.variation / 100);
+        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird), profile.variation / 100, profile.sizeVariation / 100);
 
         const catchUp = 1 - Math.exp(-elapsed / FOLLOW_SECONDS);
         this.lookingAt = this.lookingAt.map((value, axis) => value + (flock.centre[axis] - value) * catchUp);
@@ -179,21 +200,30 @@ class FlockVisualiser extends BaseVisualiser {
         this.darts.render(this.lookingAt, profile.distance, this.cameraAngle, profile.distanceFade / 100);
     }
 
-    // Its resting colour, with the hue shifted as the ripple reaches it and easing back over the fade time.
+    // Its resting colour, with the hue and lightness shifted as the ripple reaches it and easing back over the fade time.
     // Each bird is [red, green, blue], and only good until the next one is worked out
     colourOf(bird) {
-        const { hue, hueShift, fade } = this.profile;
-        const shift = this.flock.glowOf(bird, fade) * hueShift;
+        const { hue, fade } = this.profile;
+        const glow = this.rippling ? this.flock.glowOf(bird, fade) : 0;
         if (this.fromHue) {
-            return hslToRgb(hue + shift, SATURATION, LIGHTNESSES[bird % LIGHTNESSES.length], this.rgb);
+            return this.rippled(hue, SATURATION, LIGHTNESSES[bird % LIGHTNESSES.length], glow);
         }
         // From one end of the gradient in the middle of the flock to the other at the edges
         const index = Math.min(Math.floor(this.placeOf(bird) * this.colours.length), this.colours.length - 1);
-        if (shift === 0) {
+        if (glow === 0) {
             return this.colours[index]; // Already worked out
         }
         const [restingHue, saturation, lightness] = this.gradientHsl[index];
-        return hslToRgb(restingHue + shift, saturation, lightness, this.rgb);
+        return this.rippled(restingHue, saturation, lightness, glow);
+    }
+
+    // A colour as the ripple changes it. glow: how lit up the bird is, 0 to 1
+    rippled(hue, saturation, lightness, glow) {
+        const { hueShift, lightnessShift } = this.profile;
+        // Part of the way to white or black, not a fixed amount, so light and dark colours both reach it at 100%
+        const end = lightnessShift > 0 ? 1 : 0;
+        const shifted = lightness + (end - lightness) * glow * Math.abs(lightnessShift) / 100;
+        return hslToRgb(hue + glow * hueShift, saturation, shifted, this.rgb);
     }
 
     // Where a bird is along the gradient: 0 in the middle of the flock, and 1 at the edge or beyond

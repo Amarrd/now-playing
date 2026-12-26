@@ -142,6 +142,8 @@ Requires Node.js. Install dependencies once with `npm install`, then:
 
 To develop without music playing, add `?audio=synth` to the URL (e.g. http://127.0.0.1:8000/?audio=synth). A generated beat replaces the microphone, starting on your first click or key press. It's silent: only the visualisers hear it. Add `&sweep` as well to turn it slowly down and back up, with sound and the current level on screen. Or add `&sections` to swap every 8 seconds between a quiet, sparse passage and a heavy one. See `synthAudio.js` to change the tempo, patterns or chords.
 
+Add `&song` to show made-up song details, to see how they look without identifying a song. S hides and shows them.
+
 To use music playing on the same computer, without the microphone or a cable, add `?audio=share` instead. Click the prompt, then pick the tab playing the music in Chrome's sharing window and leave its audio on. It asks again each time the page loads. The volume keys still work, and shouldn't change what the visuals receive when sharing a tab.
 
 ## Sound lab

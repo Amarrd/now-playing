@@ -74,6 +74,11 @@ class BaseVisualiser {
         return this.profileList.index;
     }
 
+    // The colour behind everything, as CSS. The song details are shaded to match. Override it if it can change
+    get background() {
+        return 'black';
+    }
+
     // The visualiser's controls. Each key is the profile value it changes
     get settings() {
         return [];

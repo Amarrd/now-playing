@@ -25,6 +25,7 @@ const debugRecording = false;
 // ?audio=synth uses a generated beat in place of the microphone (see synthAudio.js). Add &sweep to turn it slowly down and up,
 // or &sections to swap between quiet and heavy passages.
 // ?audio=share uses the sound from another tab (see sharedAudio.js)
+// &song shows made-up song details, to see how they look without identifying anything
 const urlOptions = new URLSearchParams(location.search);
 var audioPromise = urlOptions.get('audio') === 'synth'
 	? synthAudio.synthStream({ sweep: urlOptions.has('sweep'), sections: urlOptions.has('sections') })
@@ -98,10 +99,10 @@ function profilePicker(visualiser) {
 		settings: [
 			{ key: 'profile', type: 'dots', label: 'Profile', count: visualiser.profiles.length, hue: index => visualiser.getProfileHue(index) },
 			{
-				key: 'profileActions', type: 'buttons',
+				key: 'profileActions', type: 'buttons', startOn: 1, // Save, so a stray press doesn't reset
 				buttons: [
-					{ label: 'Save', run: saveProfile },
 					{ label: 'Reset', run: resetProfile },
+					{ label: 'Save', run: saveProfile },
 					// Left out for anyone just visiting the site
 					...(profileSync.isConnected() ? [{ label: 'Send', run: () => syncProfiles(profileSync.sendProfiles) }] : []),
 				],
@@ -529,6 +530,15 @@ async function showAlbum(song, [artist, title, acrAlbum], acrYear) {
 	fadeIn('#albumYear');
 }
 
+// Doesn't look anything up, or add to the listening history
+function showExampleSong() {
+	const currentSong = document.getElementById('current-song');
+	currentSong.textContent = 'Example Artist - Example Song';
+	albumYear.textContent = 'Example Album, 2026';
+	currentSong.appendChild(albumYear);
+	fadeIn('#current-song');
+}
+
 function processResponse(response) {
 	var jsonObject = JSON.parse(response);
 	var currentSong = document.getElementById('current-song');
@@ -862,6 +872,9 @@ window.addEventListener('load', () => {
 	applyBrightness();
 	applyMiniMenu();
 	startVisualiser();
+	if (urlOptions.has('song')) {
+		showExampleSong();
+	}
 	musicWatcher.start();
 	setInterval(() => {
 		if (musicWatcher.playing) {

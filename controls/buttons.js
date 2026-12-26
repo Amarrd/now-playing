@@ -1,6 +1,7 @@
 const Control = require('./control');
 
-// Several actions on one row. Settings: buttons, as a list of { label, run }
+// Several actions on one row. Settings: buttons, as a list of { label, run }, and optionally startOn, the index of the
+// one highlighted to begin with (default 0)
 class Buttons extends Control {
     constructor(setting, onChange) {
         super(setting, onChange);
@@ -9,7 +10,7 @@ class Buttons extends Control {
                 this.select(index);
                 button.run();
             }));
-        this.select(0);
+        this.select(setting.startOn || 0);
     }
 
     select(index) {

@@ -6,9 +6,10 @@ import {
     HemisphereLight, InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, PerspectiveCamera, Scene, SRGBColorSpace,
     WebGLRenderer,
 } from 'three';
+import { SHAPES } from './shapes.mjs';
 
+const FULL_BEAT = Math.PI * 2;
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
-const LIFT = 14; // Stronger keeps birds more level in turns
 
 // The lighting with Soft light at 0, and at 100. With a strong sun, the whole flock blinks when it turns together.
 // Softer light comes mostly from all round, so birds look much the same whichever way they face.
@@ -27,20 +28,31 @@ const ABOVE = 0.85;
 const SURROUNDINGS_HEIGHT = 128; // In pixels. Three.js needs it twice as wide, and works out how sharp reflections are from the size
 
 const MOST_VARIATION = 0.8; // With Lightness variation at 100, birds go from this much darker than their colour to this much brighter
+const MOST_SIZE_VARIATION = 0.6; // The same for Size variation: at 100, from this much smaller than Size to this much bigger
 
-// A folded paper dart pointing along z: two long wings meeting in a shallow V
-function dartShape() {
-    const nose = [0, 0, 0.6];
-    const tail = [0, -0.06, -0.3];
-    const left = [-0.36, 0.1, -0.45];
-    const right = [0.36, 0.1, -0.45];
-    const shape = new BufferGeometry();
-    // Corners aren't shared between the wings, so each wing is flat and catches the light on its own
-    shape.setAttribute('position', new Float32BufferAttribute([...nose, ...left, ...tail, ...nose, ...tail, ...right], 3));
-    // Painted on, and multiplied by the bird's colour. White leaves it as it is (see setShading)
-    shape.setAttribute('color', new Float32BufferAttribute(new Array(shape.attributes.position.array.length).fill(1), 3));
-    shape.computeVertexNormals();
-    return shape;
+// The drawing that's repeated for each bird. beats: how far each bird is through its beat, in radians
+function drawingOf({ corners, swing }, beats) {
+    const drawing = new BufferGeometry();
+    drawing.setAttribute('position', new Float32BufferAttribute(corners.flat(), 3));
+    drawing.setAttribute('swing', new Float32BufferAttribute(corners.flatMap(swing), 3));
+    drawing.setAttribute('beat', new InstancedBufferAttribute(beats, 1).setUsage(DynamicDrawUsage));
+    return drawing;
+}
+
+// Adds the beating to Three.js's own shader, so the graphics card bends the birds. movement: { value }, 0 to 1
+function addBeating(material, movement) {
+    material.onBeforeCompile = shader => {
+        shader.uniforms.movement = movement;
+        shader.vertexShader = `attribute vec3 swing;\nattribute float beat;\nuniform float movement;\n${shader.vertexShader}`
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+                transformed.xy += swing.xy * sin(beat - swing.z) * movement;`);
+    };
+}
+
+// From -1 to 1, always the same for each bird, and averages out over the flock. Multiples of some fractions, such as the golden
+// ratio, are spread evenly. A different step gives values that don't go together with the first ones
+function varied(bird, step) {
+    return bird * step % 1 * 2 - 1;
 }
 
 // amount: 0 gives from, 1 gives to
@@ -83,9 +95,11 @@ export class Darts {
         this.lights.under.position.set(0, -1, 0);
         this.scene.add(...Object.values(this.lights));
 
-        this.shape = dartShape();
-        this.material = new MeshStandardMaterial({ side: DoubleSide, vertexColors: true });
-        this.setCount(0);
+        // Flat shading lights each triangle on its own, and allows for the birds bending
+        this.material = new MeshStandardMaterial({ side: DoubleSide, flatShading: true });
+        this.movement = { value: 0 };
+        addBeating(this.material, this.movement);
+        this.setBirds('dart', 0);
     }
 
     // softness and evenness: 0 to 1. isOn(name) says whether each light is on
@@ -104,18 +118,9 @@ export class Darts {
         this.material.metalness = metalness;
     }
 
-    // Fades each bird from its full colour at the nose to darker at the back. amount: 0 to 1, where 1 is black at the wing tips.
-    // It's painted on, not lit, so it gives contrast that doesn't change when the flock turns
-    setShading(amount) {
-        const { position, color } = this.shape.attributes;
-        this.shape.computeBoundingBox();
-        const { min, max } = this.shape.boundingBox;
-        for (let corner = 0; corner < position.count; corner++) {
-            const back = (max.z - position.getZ(corner)) / (max.z - min.z); // 0 at the nose, 1 at the wing tips
-            const brightness = (1 - amount * back) ** 2.2; // Eyes see dark shades more finely, so this makes the slider look even
-            color.setXYZ(corner, brightness, brightness, brightness);
-        }
-        color.needsUpdate = true;
+    // How far wings and tails move, 0 to 1
+    setMovement(amount) {
+        this.movement.value = amount;
     }
 
     // hue: in degrees. The rest are 0 to 1. The surroundings aren't as dark as the background, so a black one can still have
@@ -149,13 +154,18 @@ export class Darts {
         this.surroundings.needsUpdate = true;
     }
 
-    setCount(count) {
+    // shape: a name from SHAPES
+    setBirds(shape, count) {
         if (this.birds) {
             this.scene.remove(this.birds);
+            this.birds.geometry.dispose();
             this.birds.dispose();
         }
+        this.shape = SHAPES[shape];
+        // Each starts at a different point, or they'd all beat together
+        this.beats = Float32Array.from({ length: count }, () => Math.random() * FULL_BEAT);
         // One drawing that's repeated for each bird, all sent to the graphics card in one go
-        this.birds = new InstancedMesh(this.shape, this.material, count);
+        this.birds = new InstancedMesh(drawingOf(this.shape, this.beats), this.material, count);
         this.birds.instanceMatrix.setUsage(DynamicDrawUsage);
         this.birds.instanceColor = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
         this.birds.instanceColor.setUsage(DynamicDrawUsage);
@@ -171,13 +181,14 @@ export class Darts {
         this.camera.updateProjectionMatrix();
     }
 
-    // Turns each bird to face where it's going, leaning into its turns. colourOf(bird) gives its colour as [r, g, b].
-    // variation: how much lighter or darker than that each bird is, 0 to 1
-    place(flock, size, elapsed, colourOf, variation) {
+    // Turns each bird to face where it's going, leaning into its turns, and moves its beat on by how far it has flown. colourOf(bird) gives its colour as [r, g, b].
+    // variation: how much lighter or darker than that each bird is, 0 to 1. sizeVariation: how much smaller or bigger than size, 0 to 1
+    place(flock, usualSize, elapsed, colourOf, variation, sizeVariation) {
         const { positions, velocities, pushes } = flock;
         const matrices = this.birds.instanceMatrix.array;
         const colours = this.birds.instanceColor.array;
-        const { ups } = this;
+        const { ups, beats } = this;
+        const { lift, beatsPerUnit } = this.shape;
         const roll = 1 - Math.exp(-elapsed / BANKING_SECONDS);
 
         for (let bird = 0; bird < flock.count; bird++) {
@@ -185,8 +196,10 @@ export class Darts {
             const speed = Math.hypot(velocities[i], velocities[i + 1], velocities[i + 2]) || 1;
             const fx = velocities[i] / speed, fy = velocities[i + 1] / speed, fz = velocities[i + 2] / speed;
 
+            beats[bird] = (beats[bird] + speed * elapsed * beatsPerUnit * FULL_BEAT) % FULL_BEAT;
+
             ups[i] += (pushes[i] - ups[i]) * roll;
-            ups[i + 1] += (pushes[i + 1] + LIFT - ups[i + 1]) * roll;
+            ups[i + 1] += (pushes[i + 1] + lift - ups[i + 1]) * roll;
             ups[i + 2] += (pushes[i + 2] - ups[i + 2]) * roll;
             // Sideways is at right angles to forwards and up, then up is corrected to be at right angles to both
             let sx = ups[i + 1] * fz - ups[i + 2] * fy, sy = ups[i + 2] * fx - ups[i] * fz, sz = ups[i] * fy - ups[i + 1] * fx;
@@ -194,6 +207,7 @@ export class Darts {
             sx /= length; sy /= length; sz /= length;
             const ux = fy * sz - fz * sy, uy = fz * sx - fx * sz, uz = fx * sy - fy * sx;
 
+            const size = usualSize * (1 + varied(bird, 0.754878) * MOST_SIZE_VARIATION * sizeVariation);
             const m = bird * 16;
             matrices[m] = sx * size; matrices[m + 1] = sy * size; matrices[m + 2] = sz * size; matrices[m + 3] = 0;
             matrices[m + 4] = ux * size; matrices[m + 5] = uy * size; matrices[m + 6] = uz * size; matrices[m + 7] = 0;
@@ -201,12 +215,12 @@ export class Darts {
             matrices[m + 12] = positions[i]; matrices[m + 13] = positions[i + 1]; matrices[m + 14] = positions[i + 2]; matrices[m + 15] = 1;
 
             const colour = colourOf(bird);
-            // Always the same for each bird, and averages out over the flock. Steps of the golden ratio spread them evenly
-            const brightness = 1 + (bird * 0.618034 % 1 * 2 - 1) * MOST_VARIATION * variation;
+            const brightness = 1 + varied(bird, 0.618034) * MOST_VARIATION * variation;
             colours[i] = colour[0] * brightness; colours[i + 1] = colour[1] * brightness; colours[i + 2] = colour[2] * brightness;
         }
         this.birds.instanceMatrix.needsUpdate = true;
         this.birds.instanceColor.needsUpdate = true;
+        this.birds.geometry.attributes.beat.needsUpdate = true;
     }
 
     // angle: how far round the flock the camera is. fade: how much birds fade into the background further away, 0 to 1
@@ -223,8 +237,8 @@ export class Darts {
     }
 
     dispose() {
+        this.birds.geometry.dispose();
         this.birds.dispose();
-        this.shape.dispose();
         this.material.dispose();
         this.surroundings.dispose();
         this.renderer.dispose();

@@ -13,6 +13,7 @@ function map(n, start1, stop1, start2, stop2, withinBounds) {
 // Everything on screen takes its colour from this (see the variables at the top of style.css)
 function updateTheme(visualiser) {
   document.documentElement.style.setProperty('--hue', visualiser.getProfileHue());
+  document.documentElement.style.setProperty('--background', visualiser.background);
 }
 
 const toastTimers = {};
