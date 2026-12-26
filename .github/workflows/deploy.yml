@@ -29,7 +29,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir _site
-          cp -r lab.html style.css bundle.js lab-bundle.js fullscreen.js manifest.json icons test.wav _site/
+          cp -r dev.html lab.html style.css bundle.js lab-bundle.js fullscreen.js manifest.json icons test.wav _site/
           # The app compares these two to notice a new version (see updates.js).
           # ?v= makes browsers fetch the new files straight away, not the copies they keep for 10 minutes
           echo "$GITHUB_SHA" > _site/version.txt

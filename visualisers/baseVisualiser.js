@@ -92,7 +92,8 @@ class BaseVisualiser {
     }
 
     // What the panel needs to show and change the current profile. A setting that isn't simply a value in the profile can
-    // have its own get() and set(value), which then has to remember the change for undo (see gradientSettings.js)
+    // have its own get() and set(value), which then has to remember the change for undo (see gradientSettings.js). It can also
+    // have a profileKey, the value in the profile to compare with the shared one
     get settingsSource() {
         const settings = this.settings;
         const find = key => settings.find(setting => setting.key === key);
@@ -107,6 +108,10 @@ class BaseVisualiser {
                 this.rememberForUndo(key);
                 this.profile[key] = value;
                 this.showProfile();
+            },
+            differsFromShared: key => {
+                const { get, profileKey = get ? null : key } = find(key);
+                return profileKey !== null && this.profileList.differsFromShared(profileKey);
             },
         };
     }

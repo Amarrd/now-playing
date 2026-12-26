@@ -586,6 +586,18 @@ body {
     flex: 1;
 }
 
+/* A setting that isn't the same as in the shared profile */
+.control.marked .control-label::after {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 10px;
+    border-radius: 50%;
+    background-color: var(--text);
+    vertical-align: middle;
+}
+
 .control-value {
     width: 52px;
     text-align: right;
@@ -825,6 +837,22 @@ body {
 .panel .dots-dot.selected {
     border-color: white;
     background-color: hsl(var(--hue), 80%, 40%);
+}
+
+/* A profile saved here that isn't the same as the shared one */
+.panel .dots-dot.marked {
+    position: relative;
+}
+
+.dots-dot.marked::after {
+    content: '';
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--text);
 }
 
 .panel .buttons-button {

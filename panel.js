@@ -4,6 +4,7 @@ const DEFAULT_TAB = 'Settings';
 
 // Builds controls from lists of settings. It doesn't know what the settings are for or where they're kept:
 // each list comes as a source, { settings, get(key), set(key, value) }.
+// A source can also have marked(key), for whether to show a small dot next to the setting.
 //
 // Every setting has a key and a type (see controls/index.js), and usually a label and a tab.
 // visible() is optional, and hides the control when it returns false.
@@ -72,6 +73,7 @@ class Panel {
             row.control.element.hidden = !this.isVisible(row);
             if (row.setting.key) {
                 row.control.setValue(row.source.get(row.setting.key));
+                row.control.element.classList.toggle('marked', Boolean(row.source.marked?.(row.setting.key)));
             }
         });
         this.tabButtons.forEach(button => button.classList.toggle('selected', button.textContent === this.tab));

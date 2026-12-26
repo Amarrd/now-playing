@@ -1,6 +1,7 @@
 const Control = require('./control');
 
-// Picks one of a row of coloured dots; the value is its index. Settings: count, and hue(index) for each dot's colour
+// Picks one of a row of coloured dots; the value is its index. Settings: count, hue(index) for each dot's colour,
+// and optionally marked(index) for whether it has a small dot in its corner
 class Dots extends Control {
     constructor(setting, onChange) {
         super(setting, onChange);
@@ -14,6 +15,7 @@ class Dots extends Control {
         this.dots.forEach((dot, index) => {
             dot.style.setProperty('--dot-hue', this.setting.hue(index));
             dot.classList.toggle('selected', index === value);
+            dot.classList.toggle('marked', Boolean(this.setting.marked?.(index)));
         });
     }
 

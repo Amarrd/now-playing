@@ -59,8 +59,22 @@ class ProfileList {
 
 	// As it would be if the page was opened again
 	load(id) {
-		const stored = JSON.parse(storage.getSaved(this.name, id) ?? storage.getShared(this.name, id));
-		return { ...this.settingDefaults, ...structuredClone(this.defaultProfiles[id - 1]), ...textToNumbers(stored || {}) };
+		return this.fillIn(id, storage.getSaved(this.name, id) ?? storage.getShared(this.name, id));
+	}
+
+	// stored: JSON text, or null for just the defaults
+	fillIn(id, stored) {
+		return { ...this.settingDefaults, ...structuredClone(this.defaultProfiles[id - 1]), ...textToNumbers(JSON.parse(stored) || {}) };
+	}
+
+	// Whether the current profile has a different value from the shared one, or from the default if it's never been sent.
+	// Includes unsaved changes. Never for a copy that hasn't been sent, as there's nothing to compare it with
+	differsFromShared(key) {
+		const shared = storage.getShared(this.name, this.id);
+		if (shared === storage.DELETED || (shared === null && !this.defaultProfiles[this.id - 1])) {
+			return false;
+		}
+		return JSON.stringify(this.current[key]) !== JSON.stringify(this.fillIn(this.id, shared)[key]);
 	}
 
 	// The ids of those with unsaved changes

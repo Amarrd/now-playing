@@ -40,8 +40,20 @@ async function fetchShared() {
 // Saved here, and also sent by another device since: { name, id, shared }
 function findConflicts() {
 	return names.flatMap(name => storage.savedIds(name)
-		.map(id => ({ name, id, shared: storage.getShared(name, id) }))
-		.filter(({ id, shared }) => shared !== null && shared !== storage.getBase(name, id)));
+		.filter(id => isConflict(name, id))
+		.map(id => ({ name, id, shared: storage.getShared(name, id) })));
+}
+
+function isConflict(name, id) {
+	const shared = storage.getShared(name, id);
+	return shared !== null && shared !== storage.getBase(name, id);
+}
+
+// Whether the copy saved here is being used in place of a different shared one, or hasn't been shared yet, for marking it
+// in the panel. Never without a token, as there's nothing to compare
+function isUnsent(name, id) {
+	const saved = storage.getSaved(name, id);
+	return dataRepo.hasToken() && saved !== null && saved !== storage.getShared(name, id);
 }
 
 // e.g. "Circles 2, Flock 1"
@@ -115,7 +127,7 @@ async function run(task) {
 	}
 }
 
-// Shows allFine if there's nothing to decide, or stays quiet without it. Does nothing without a token
+// Quiet about conflicts, as they're marked in the panel and Send asks about them. Shows allFine if there's nothing else to say. Does nothing without a token
 async function fetchProfiles(allFine) {
 	if (!dataRepo.hasToken()) {
 		return false;
@@ -123,10 +135,8 @@ async function fetchProfiles(allFine) {
 	return run(async () => {
 		const { revived } = await fetchShared();
 		const conflicts = findConflicts();
-		console.log('Fetched the shared profiles');
-		return conflicts.length > 0
-			? `Changed here and on another device: ${list(conflicts)}. Send to keep these, or Reset to use the others`
-			: revived.length > 0 ? describeRevived(revived) : allFine;
+		console.log('Fetched the shared profiles' + (conflicts.length > 0 ? `. Also changed here: ${list(conflicts)}` : ''));
+		return revived.length > 0 ? describeRevived(revived) : allFine;
 	});
 }
 
@@ -138,7 +148,7 @@ async function sendProfiles() {
 		const toAgree = JSON.stringify(conflicts);
 		if (conflicts.length > 0 && toAgree !== agreedTo) {
 			agreedTo = toAgree;
-			return `Also changed on another device: ${list(conflicts)}. Send again to replace, or Reset to use the others`;
+			return `Also changed on another device: ${list(conflicts)}. Send again to replace, or Reset to use theirs`;
 		}
 		agreedTo = null;
 		const sent = [];
@@ -197,4 +207,4 @@ function createTokenDialogue(onConnected) {
 	input.focus();
 }
 
-module.exports = { isConnected: dataRepo.hasToken, fetchProfiles, sendProfiles, createTokenDialogue };
+module.exports = { isConnected: dataRepo.hasToken, isUnsent, fetchProfiles, sendProfiles, createTokenDialogue };

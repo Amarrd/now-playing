@@ -51,7 +51,7 @@ Profiles can be shared through a private GitHub repo, `now-playing-data`, set at
 
 Save still only saves on the device. Send, next to it, commits every saved profile that hasn't been sent, for all the visualisers. Other devices fetch them when the page loads, or when they send.
 
-Fetching never replaces a profile with changes that haven't been sent. If another device has sent a different version, the app says so: Send twice to replace it, or Reset to use it. Copies and deletes are sent too. If a profile was deleted here but changed on another device, it comes back. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been sent. To bring back a default after that, or one that was deleted, remove its entry from the visualiser's file in the data repo. Deleted profiles are `null` there.
+Fetching never replaces a profile with changes that haven't been sent. Profiles saved here but not sent have a small dot in the controls, and so does each setting that differs from the shared profile, saved or not. If another device has sent a different version too, Send says which: press it again to replace theirs, or Reset to use it. Copies and deletes are sent too. If a profile was deleted here but changed on another device, it comes back. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been sent. To bring back a default after that, or one that was deleted, remove its entry from the visualiser's file in the data repo. Deleted profiles are `null` there.
 
 Without a token, or offline, the app works as before. `profileStorage.js` explains how the versions are layered.
 
@@ -145,6 +145,10 @@ To develop without music playing, add `?audio=synth` to the URL (e.g. http://127
 Add `&song` to show made-up song details, to see how they look without identifying a song. S hides and shows them.
 
 To use music playing on the same computer, without the microphone or a cable, add `?audio=share` instead. Click the prompt, then pick the tab playing the music in Chrome's sharing window and leave its audio on. It asks again each time the page loads. The volume keys still work, and shouldn't change what the visuals receive when sharing a tab.
+
+## Dev pages
+
+`dev.html` (http://127.0.0.1:8000/dev.html) lists the labs, simulations, test modes and debugging keys. It also opens from Dev pages in the General tab, which only shows on the dev server or once profile sharing is connected. The list is written by hand, so add new pages to it. Pages in `testing/` aren't committed, so they're only listed on the dev server.
 
 ## Sound lab
 

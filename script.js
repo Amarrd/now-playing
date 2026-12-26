@@ -64,9 +64,15 @@ function showControls() {
 	controlsFor = controlsKey();
 	panel.show({
 		header: visualiserPicker(),
-		tabs: [currentVisualiser.settingsSource, appSettings],
+		tabs: [profileSettings(), appSettings],
 		footer: profilePicker(currentVisualiser),
 	});
+}
+
+// Marks those that differ from the shared profile. Only on a device that shares them
+function profileSettings() {
+	const source = currentVisualiser.settingsSource;
+	return { ...source, marked: key => profileSync.isConnected() && source.differsFromShared(key) };
 }
 
 // The number of profiles, and the buttons for sending them, are fixed when the controls are built
@@ -97,7 +103,11 @@ function visualiserPicker() {
 function profilePicker(visualiser) {
 	return {
 		settings: [
-			{ key: 'profile', type: 'dots', label: 'Profile', count: visualiser.profiles.length, hue: index => visualiser.getProfileHue(index) },
+			{
+				key: 'profile', type: 'dots', label: 'Profile', count: visualiser.profiles.length,
+				hue: index => visualiser.getProfileHue(index),
+				marked: index => profileSync.isUnsent(visualiser.name, visualiser.profileList.ids[index]),
+			},
 			{
 				key: 'profileActions', type: 'buttons', startOn: 1, // Save, so a stray press doesn't reset
 				buttons: [
@@ -145,6 +155,8 @@ const appSettings = {
 		{ key: 'fullscreen', label: 'Fullscreen on / off', type: 'action', tab: 'General', run: toggleFullscreen },
 		{ key: 'connect', label: 'Share profiles between devices', type: 'action', tab: 'General', visible: () => !profileSync.isConnected(), run: connectToGitHub },
 		{ key: 'controller', label: 'Controller buttons', type: 'action', tab: 'General', run: openControllerPanel },
+		// Left out for anyone just visiting the site. Opens a new tab, so unsaved changes aren't lost
+		{ key: 'devPages', label: 'Dev pages', type: 'action', tab: 'General', visible: showDevPages, run: () => window.open('dev.html') },
 	],
 	get: key => appValues[key],
 	set: (key, value) => {
@@ -301,6 +313,7 @@ function saveProfile() {
 	const { profileList } = currentVisualiser;
 	profileList.save();
 	console.log(`Saved profile ${profileList.number}`, profileList.current);
+	panel.refresh(); // Marks it as not sent
 	utils.showToast(`Profile ${profileList.number} saved`);
 }
 
@@ -652,6 +665,10 @@ function toggleHistory() {
 	controllerPanel.toggle(false);
 	panel.toggle(false);
 	historyPanel.toggle();
+}
+
+function showDevPages() {
+	return ['127.0.0.1', 'localhost'].includes(location.hostname) || profileSync.isConnected();
 }
 
 function openControllerPanel() {

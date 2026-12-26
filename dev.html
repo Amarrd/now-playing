@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<!-- Lists the labs, simulations and test modes. Add any new ones here -->
+
+<head>
+	<title>Dev pages</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="icon" href="icons/icon-192.png">
+	<style>
+		:root {
+			color-scheme: dark;
+			--surface: #191919;
+			--ink: #efefef;
+			--muted: #9c9c9c;
+			--line: #303030;
+		}
+
+		* { box-sizing: border-box; margin: 0; }
+
+		body {
+			max-width: 760px;
+			margin: 0 auto;
+			padding: 32px 24px 64px;
+			background: #0b0b0b;
+			color: var(--ink);
+			font: 16px/1.5 Roboto, system-ui, sans-serif;
+		}
+
+		h1 { font-size: 28px; }
+		h2 { margin: 32px 0 12px; font-size: 20px; }
+		p { color: var(--muted); }
+		ul { padding: 0; list-style: none; }
+
+		a {
+			display: block;
+			margin-top: 8px;
+			padding: 14px 18px;
+			border: 1px solid var(--line);
+			border-radius: 12px;
+			background: var(--surface);
+			color: var(--muted);
+			text-decoration: none;
+		}
+
+		a:hover, a:focus-visible { border-color: var(--ink); }
+		a strong { display: block; color: var(--ink); }
+
+		dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; color: var(--muted); }
+		dd { margin: 0; }
+		kbd { padding: 2px 8px; border: 1px solid #474747; border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
+		[hidden] { display: none; }
+	</style>
+</head>
+
+<body>
+	<h1>Dev pages</h1>
+
+	<h2>Labs and simulations</h2>
+	<ul>
+		<li><a href="lab.html"><strong>Sound lab</strong>What the visualisers hear and what they do with it, live, from a test beat, a music file or the audio input</a></li>
+	</ul>
+	<!-- testing/ isn't committed, so these only exist on the dev server -->
+	<ul id="local" hidden>
+		<li><a href="testing/flock-cells/"><strong>Flock cells</strong>How each bird finds its neighbours, using the real simulation without music</a></li>
+		<li><a href="testing/flock-diagrams/flock-deep-dive.html"><strong>Flock deep dive</strong>How the flock works, the theory behind it and what each music effect does, with diagrams</a></li>
+	</ul>
+
+	<h2>The app in test modes</h2>
+	<ul>
+		<li><a href="./"><strong>Now Playing</strong>The app as normal, listening to the audio input</a></li>
+		<li><a href="./?audio=synth"><strong>Test beat</strong>A silent generated beat instead of the microphone. Starts on the first click or key press</a></li>
+		<li><a href="./?audio=synth&amp;sweep"><strong>Test beat, volume sweep</strong>Turns slowly down and back up, with sound and the level on screen</a></li>
+		<li><a href="./?audio=synth&amp;sections"><strong>Test beat, quiet and heavy</strong>Swaps between a sparse passage and a heavy one every 8 seconds</a></li>
+		<li><a href="./?audio=share"><strong>Sound from another tab</strong>Pick the tab playing music in Chrome's sharing window</a></li>
+		<li><a href="./?audio=synth&amp;song"><strong>Example song details</strong>Made-up song details over the test beat. S hides and shows them</a></li>
+	</ul>
+
+	<h2>Keys in the app</h2>
+	<dl>
+		<dt><kbd>L</kbd></dt><dd>Input level meter</dd>
+		<dt><kbd>B</kbd></dt><dd>Bass monitor</dd>
+		<dt><kbd>P</kbd></dt><dd>Performance bar: frame rate and code time</dd>
+		<dt><kbd>N</kbd></dt><dd>Volume normalising on or off</dd>
+	</dl>
+
+	<script>
+		document.querySelector('#local').hidden = !['127.0.0.1', 'localhost'].includes(location.hostname);
+	</script>
+</body>
+
+</html>

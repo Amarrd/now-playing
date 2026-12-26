@@ -106,7 +106,7 @@ function gradientSettings(visualiser, visible = () => true) {
     const row = setting => ({ tab: 'Colour', visible: () => open && visible(), ...setting });
     return [
         row({
-            key: 'gradient', label: 'Gradient', type: 'gradient', visible, run: () => { open = !open; },
+            key: 'gradient', label: 'Gradient', type: 'gradient', profileKey: 'gradientColours', visible, run: () => { open = !open; },
             get: () => ({ colours: colours(), picked: picked(), open }), set: index => { lastPicked = index; },
         }),
         row({ key: 'gradientHue', label: 'Hue', type: 'hue', get: () => pickedHsl().h, set: value => setPart('gradientHue', 'h', value) }),
