@@ -42,6 +42,19 @@ The songs identified are kept in a listening history, on the left. A session sta
 
 Access credentials, saved profiles, app-wide settings and the listening history are stored in your browser's local storage.
 
+## Sharing profiles between devices
+
+Profiles can be shared through a private GitHub repo, `now-playing-data`, set at the top of `dataRepo.js`. To connect a device:
+
+1. On GitHub, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to only that repo, and Contents set to Read and write. Use one for each device, so each can be revoked separately.
+2. In the app, choose Share profiles between devices in the General tab, and paste it in. It's kept in that browser's local storage.
+
+Save still only saves on the device. Send, next to it, commits every saved profile that hasn't been sent, for all the visualisers. Other devices fetch them when the page loads, or when they send.
+
+Fetching never replaces a profile with changes that haven't been sent. If another device has sent a different version, the app says so: Send twice to replace it, or Reset to use it. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been sent. To bring back a default after that, delete the profile from its file in the data repo.
+
+Without a token, or offline, the app works as before. `profileStorage.js` explains how the versions are layered.
+
 ## Adding a control
 
 Each visualiser lists its settings, and the panel builds the controls from the list. Adding one is a line in `settings`, e.g. in `visualisers/circles/index.js`:

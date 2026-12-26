@@ -1,0 +1,183 @@
+const dataRepo = require('./dataRepo');
+const storage = require('./profileStorage');
+const BaseVisualiser = require('./visualisers/baseVisualiser');
+const visualisers = require('./visualisers');
+const utils = require('./utils');
+
+// Shares profiles between devices, through the data repo. Each visualiser has a file there, with only the profiles that
+// have been sent: any others still come from its defaultProfiles.json.
+//
+// Fetching never replaces a profile that's been saved here but not sent, or that has unsaved changes.
+const LONG_TOAST_MS = 7000;
+
+let busy = false; // One fetch or send at a time
+let agreedTo = null; // The conflicts last warned about. Sending again with the same ones replaces them
+
+const names = visualisers.map(visualiser => visualiser.title);
+const pathFor = name => `profiles/${name.toLowerCase().replaceAll(' ', '-')}.json`; // e.g. profiles/flow-field.json
+
+// Gets the shared profiles. Returns the sha of each visualiser's file, by name
+async function fetchShared() {
+	const files = await Promise.all(names.map(name => dataRepo.read(pathFor(name))));
+	BaseVisualiser.changeSharedProfiles(() => {
+		names.forEach((name, index) => {
+			storage.setShared(name, files[index].content || {});
+			// Nothing left to send if the shared one is now the same
+			storage.savedNumbers(name)
+				.filter(number => storage.getSaved(name, number) === storage.getShared(name, number))
+				.forEach(number => storage.removeSaved(name, number));
+		});
+	});
+	return Object.fromEntries(names.map((name, index) => [name, files[index].sha]));
+}
+
+// Saved here, and also sent by another device since: { name, number, shared }
+function findConflicts() {
+	return names.flatMap(name => storage.savedNumbers(name)
+		.map(number => ({ name, number, shared: storage.getShared(name, number) }))
+		.filter(({ number, shared }) => shared !== null && shared !== storage.getBase(name, number)));
+}
+
+// e.g. "Circles 2, Flock 1"
+function list(profiles) {
+	return profiles.map(({ name, number }) => `${name} ${number}`).join(', ');
+}
+
+async function sendFile(name, sha) {
+	const sent = storage.savedNumbers(name).map(number => ({ name, number, profile: storage.getSaved(name, number) }));
+	if (sent.length === 0) {
+		return [];
+	}
+	// Starts from everything already in the file, which may have profiles this version of the app doesn't
+	const content = storage.allShared(name);
+	sent.forEach(({ number, profile }) => {
+		content[number] = JSON.parse(profile);
+	});
+	await dataRepo.write(pathFor(name), content, sha, `Update ${list(sent)}`);
+	storage.setShared(name, content);
+	sent.forEach(({ number, profile }) => {
+		if (storage.getSaved(name, number) === profile) {
+			storage.removeSaved(name, number);
+		} else if (storage.getSaved(name, number) !== null) {
+			storage.setBase(name, number, profile); // Saved again while this was sending
+		}
+	});
+	return sent;
+}
+
+function explain(error) {
+	console.error('Could not sync profiles:', error);
+	if (error.reason === dataRepo.BAD_TOKEN) {
+		dataRepo.forgetToken();
+		return 'GitHub token not accepted. Check it was pasted in full, or it may have expired. Enter it in the General tab';
+	}
+	if (error.reason === dataRepo.NO_ACCESS) {
+		return 'The GitHub token needs Contents read and write access to now-playing-data';
+	}
+	if (error.reason === dataRepo.CHANGED) {
+		return 'Another device sent profiles at the same moment: try again';
+	}
+	return 'Could not reach GitHub';
+}
+
+// Runs one fetch or send, and shows the message it returns, if any. Returns whether it worked
+async function run(task) {
+	if (busy) {
+		utils.showToast('Still syncing profiles');
+		return false;
+	}
+	busy = true;
+	try {
+		const message = await task();
+		if (message) {
+			utils.showToast(message, LONG_TOAST_MS);
+		}
+		return true;
+	} catch (error) {
+		utils.showToast(explain(error), LONG_TOAST_MS);
+		return false;
+	} finally {
+		busy = false;
+	}
+}
+
+// Shows allFine if there's nothing to decide, or stays quiet without it. Does nothing without a token
+async function fetchProfiles(allFine) {
+	if (!dataRepo.hasToken()) {
+		return false;
+	}
+	return run(async () => {
+		await fetchShared();
+		const conflicts = findConflicts();
+		console.log('Fetched the shared profiles');
+		return conflicts.length > 0
+			? `Changed here and on another device: ${list(conflicts)}. Send to keep these, or Reset to use the others`
+			: allFine;
+	});
+}
+
+// Sends every saved profile, for all the visualisers. Asks for a second press before replacing another device's changes
+async function sendProfiles() {
+	return run(async () => {
+		const shas = await fetchShared();
+		const conflicts = findConflicts();
+		const toAgree = JSON.stringify(conflicts);
+		if (conflicts.length > 0 && toAgree !== agreedTo) {
+			agreedTo = toAgree;
+			return `Also changed on another device: ${list(conflicts)}. Send again to replace, or Reset to use the others`;
+		}
+		agreedTo = null;
+		const sent = [];
+		for (const name of names) {
+			sent.push(...await sendFile(name, shas[name])); // One by one, as GitHub can refuse commits made at the same time
+		}
+		if (sent.length === 0) {
+			return BaseVisualiser.hasUnsavedChanges() ? 'Nothing to send: save the profile first' : 'Nothing to send';
+		}
+		console.log(`Sent ${list(sent)}`);
+		return `Sent ${list(sent)}`;
+	});
+}
+
+// Checks the token by fetching with it. onConnected is called if that works
+function createTokenDialogue(onConnected) {
+	const add = (parent, tag, properties) => {
+		const element = Object.assign(document.createElement(tag), properties);
+		parent.appendChild(element);
+		return element;
+	};
+	// The same ids as the ACRCloud dialogue, so Escape and B close this one too
+	const blockingDiv = add(document.body, 'div', { id: 'blockingDiv', className: 'blockingDiv' });
+	const prompt = add(document.body, 'div', { id: 'credentialsPrompt', className: 'credentialsPrompt tokenPrompt' });
+	add(prompt, 'h4', { textContent: 'Enter GitHub token' });
+	add(prompt, 'p', { textContent: 'Fine-grained, for now-playing-data only, with Contents read and write' });
+	const input = add(prompt, 'input', { type: 'password', placeholder: 'github_pat_...', autocomplete: 'off' });
+	const buttons = add(prompt, 'div', { className: 'credentialsButtons' });
+	const close = () => {
+		prompt.remove();
+		blockingDiv.remove();
+	};
+	const submit = async () => {
+		const token = input.value.trim();
+		if (!token || busy) {
+			return;
+		}
+		dataRepo.setToken(token);
+		if (await fetchProfiles('Connected: profiles are now shared')) {
+			close();
+			onConnected();
+		} else {
+			dataRepo.forgetToken();
+		}
+	};
+	add(buttons, 'button', { type: 'button', textContent: 'Submit' }).addEventListener('click', submit);
+	add(buttons, 'button', { type: 'button', textContent: 'Cancel', id: 'cancelCredentials' }).addEventListener('click', close);
+	input.addEventListener('keydown', event => {
+		if (event.key === 'Enter') {
+			submit();
+		}
+	});
+	input.focus();
+}
+
+module.exports = { isConnected: dataRepo.hasToken, fetchProfiles, sendProfiles, createTokenDialogue };

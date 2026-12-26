@@ -1,4 +1,5 @@
 const Microphone = require('../microphone');
+const storage = require('../profileStorage');
 const utils = require('../utils');
 
 const SAME_CHANGE_MS = 1000; // Changes to one setting closer together than this are undone as one, e.g. dragging a slider
@@ -51,6 +52,25 @@ class BaseVisualiser {
     // For every visualiser shown so far, not just the current one
     static hasUnsavedChanges() {
         return Object.values(opened).some(utils.hasUnsavedChanges);
+    }
+
+    // Runs change, which replaces the shared profiles, then loads the new ones. Any with unsaved changes are left as they are
+    static changeSharedProfiles(change) {
+        const unchanged = Object.values(opened).flatMap(visualiser => visualiser.profiles
+            .map((_, index) => ({ visualiser, index }))
+            .filter(({ index }) => {
+                const changed = utils.hasProfileChanged(visualiser, index);
+                if (changed) {
+                    storage.keepBase(visualiser.name, index + 1);
+                }
+                return !changed;
+            }));
+        change();
+        unchanged
+            .filter(({ visualiser, index }) => utils.hasProfileChanged(visualiser, index))
+            .forEach(({ visualiser, index }) => {
+                visualiser.profiles[index] = utils.loadProfiles(visualiser)[index];
+            });
     }
 
     // Replaces the last visualiser's canvas, which may have been used for the other kind of drawing

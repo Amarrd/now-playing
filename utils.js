@@ -1,3 +1,5 @@
+const storage = require('./profileStorage');
+
 function map(n, start1, stop1, start2, stop2, withinBounds) {
   const newval = (n - start1) / (stop1 - start1) * (stop2 - start2) + start2;
   if (!withinBounds) {
@@ -15,10 +17,6 @@ function profileNumber(visualiser) {
   return visualiser.profileIndex + 1;
 }
 
-function profileStorageKey(visualiser, index = visualiser.profileIndex) {
-  return `${visualiser.name}_profile_${index + 1}`;
-}
-
 // Profiles used to be saved with numbers as text, which breaks addition: 5 + "5" is "55"
 function textToNumbers(profile) {
   for (const [key, value] of Object.entries(profile)) {
@@ -29,12 +27,16 @@ function textToNumbers(profile) {
   return profile;
 }
 
-// The saved copy of each profile on top of its defaults, which fill in settings added since it was saved
+// The saved or shared copy of each profile (see profileStorage.js) on top of its defaults, which fill in settings added since
 function loadProfiles(visualiser) {
   return visualiser.defaultProfiles.map((defaults, index) => {
-    const saved = localStorage.getItem(profileStorageKey(visualiser, index));
+    const saved = storage.getSaved(visualiser.name, index + 1) ?? storage.getShared(visualiser.name, index + 1);
     return { ...structuredClone(defaults), ...(saved ? textToNumbers(JSON.parse(saved)) : {}) };
   });
+}
+
+function hasProfileChanged(visualiser, index) {
+  return JSON.stringify(visualiser.profiles[index]) !== JSON.stringify(loadProfiles(visualiser)[index]);
 }
 
 // Compares with what would be loaded if the page was opened again
@@ -49,24 +51,27 @@ function updateTheme(visualiser) {
 
 function saveProfile(visualiser) {
   let profile = JSON.stringify(visualiser.profile);
-  localStorage.setItem(profileStorageKey(visualiser), profile);
+  storage.save(visualiser.name, profileNumber(visualiser), profile);
   console.log('Saved profile ' + profileNumber(visualiser));
   console.log(profile);
   showToast('Profile ' + profileNumber(visualiser) + ' saved');
 }
 
-// As it's stored, or null if it hasn't been saved
+// What restoreSavedProfile needs to put it back, or null if there isn't one waiting to be sent
 function savedProfile(visualiser) {
-  return localStorage.getItem(profileStorageKey(visualiser));
+  const profile = storage.getSaved(visualiser.name, profileNumber(visualiser));
+  return profile && { profile, base: storage.getBase(visualiser.name, profileNumber(visualiser)) };
 }
 
-function restoreSavedProfile(visualiser, saved) {
-  localStorage.setItem(profileStorageKey(visualiser), saved);
+function restoreSavedProfile(visualiser, { profile, base }) {
+  storage.save(visualiser.name, profileNumber(visualiser), profile);
+  storage.setBase(visualiser.name, profileNumber(visualiser), base);
 }
 
+// Back to the shared one, or the default if it's never been sent
 function resetProfile(visualiser) {
-  visualiser.profiles[visualiser.profileIndex] = structuredClone(visualiser.defaultProfiles[visualiser.profileIndex]);
-  localStorage.removeItem(profileStorageKey(visualiser));
+  storage.removeSaved(visualiser.name, profileNumber(visualiser));
+  visualiser.profiles[visualiser.profileIndex] = loadProfiles(visualiser)[visualiser.profileIndex];
   visualiser.selectProfile(visualiser.profileIndex);
   console.log('Reset profile ' + profileNumber(visualiser));
   showToast('Profile ' + profileNumber(visualiser) + ' reset');
@@ -85,12 +90,14 @@ function show(id, text, milliseconds) {
   toastTimers[id] = setTimeout(() => toast.classList.remove('show'), milliseconds);
 }
 
-function showToast(text) {
-  show('snackbar', text, 3000);
+function showToast(text, milliseconds = 3000) {
+  // Fades in straight away, and out over the last half second (see #snackbar.show in style.css)
+  document.getElementById('snackbar').style.animationDelay = `0s, ${milliseconds - 500}ms`;
+  show('snackbar', text, milliseconds);
 }
 
 function showTitle(text) {
   show('snackbarTop', text, 4000);
 }
 
-module.exports = { map, profileNumber, loadProfiles, hasUnsavedChanges, updateTheme, savedProfile, restoreSavedProfile, saveProfile, resetProfile, showToast, showTitle }
+module.exports = { map, profileNumber, loadProfiles, hasProfileChanged, hasUnsavedChanges, updateTheme, savedProfile, restoreSavedProfile, saveProfile, resetProfile, showToast, showTitle }

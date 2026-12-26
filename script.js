@@ -17,6 +17,7 @@ const ControllerPanel = require('./controllerPanel');
 const sessions = require('./sessions');
 const gamepad = require('./gamepad');
 const updates = require('./updates');
+const profileSync = require('./profileSync');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
@@ -49,16 +50,20 @@ var profileLocked = false; // Stops the timed profile changes for now. Not saved
 
 function startVisualiser(showName = true) {
 	currentVisualiser = new visualisers[visualiserIndex](audioPromise);
-	panel.show({
-		header: visualiserPicker(),
-		tabs: [currentVisualiser.settingsSource, appSettings],
-		footer: profilePicker(currentVisualiser),
-	});
+	showControls();
 	// The panel's header already shows the name
 	if (showName && !panel.isOpen) {
 		utils.showTitle(currentVisualiser.name);
 	}
 	restartTransition();
+}
+
+function showControls() {
+	panel.show({
+		header: visualiserPicker(),
+		tabs: [currentVisualiser.settingsSource, appSettings],
+		footer: profilePicker(currentVisualiser),
+	});
 }
 
 function visualiserPicker() {
@@ -81,6 +86,8 @@ function profilePicker(visualiser) {
 				buttons: [
 					{ label: 'Save', run: () => utils.saveProfile(visualiser) },
 					{ label: 'Reset', run: resetProfile },
+					// Left out for anyone just visiting the site
+					...(profileSync.isConnected() ? [{ label: 'Send', run: () => syncProfiles(profileSync.sendProfiles) }] : []),
 				],
 			},
 		],
@@ -112,6 +119,7 @@ const appSettings = {
 		{ key: 'brightness', label: 'Brightness', type: 'slider', tab: 'General', min: 10, max: 100, step: 5, format: percent => `${percent}%` },
 		{ key: 'miniMenu', label: 'Mini menu', type: 'toggle', tab: 'General' },
 		{ key: 'fullscreen', label: 'Fullscreen on / off', type: 'action', tab: 'General', run: toggleFullscreen },
+		{ key: 'connect', label: 'Share profiles between devices', type: 'action', tab: 'General', visible: () => !profileSync.isConnected(), run: connectToGitHub },
 		{ key: 'controller', label: 'Controller buttons', type: 'action', tab: 'General', run: openControllerPanel },
 	],
 	get: key => appValues[key],
@@ -161,6 +169,29 @@ function toggleFullscreen() {
 		console.warn('Could not go fullscreen:', error);
 		utils.showToast('The browser needs a click or key press to go fullscreen');
 	});
+}
+
+function connectToGitHub() {
+	profileSync.createTokenDialogue(() => {
+		showControls(); // Adds the Send button
+		showSyncedProfile();
+	});
+}
+
+// Fetches or sends, then shows the current profile again in case it was replaced
+async function syncProfiles(sync) {
+	const wasConnected = profileSync.isConnected();
+	await sync();
+	if (profileSync.isConnected() !== wasConnected) {
+		showControls(); // The token was turned down, so swap the Send button for the one to enter another
+	}
+	showSyncedProfile();
+}
+
+function showSyncedProfile() {
+	currentVisualiser.updateControls();
+	utils.updateTheme(currentVisualiser);
+	panel.refresh();
 }
 
 function enterCredentials() {
@@ -792,6 +823,7 @@ window.addEventListener('load', () => {
 		panel.refresh(); // The Song tab depends on whether there are any
 		startAutoIdentify();
 	});
+	syncProfiles(() => profileSync.fetchProfiles());
 	updates.start(() => BaseVisualiser.hasUnsavedChanges());
 	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');
 });
