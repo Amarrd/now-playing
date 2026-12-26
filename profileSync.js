@@ -152,7 +152,7 @@ async function sendProfiles() {
 			return BaseVisualiser.hasUnsavedChanges() ? 'Nothing to send: save the profile first' : 'Nothing to send';
 		}
 		console.log(`Sent ${list(sent)}`);
-		return `Sent ${list(sent)}`;
+		return 'Profiles sent';
 	});
 }
 
