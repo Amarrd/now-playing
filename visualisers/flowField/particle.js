@@ -17,7 +17,15 @@ class FlowParticle {
         this.lineWidth = this.effect.options.lineWidth;
     }
 
+    // Holds back a line's first appearance by up to a whole lifetime (growing, then shrinking), so they don't all grow in step
+    wait() {
+        this.waiting = 1 + Math.floor(Math.random() * this.maxLength * 2);
+    }
+
     draw(context, swell) {
+        if (this.waiting > 0) {
+            return;
+        }
         if (swell > 0 && this.history.length > 1) {
             this.drawSwelling(context, swell);
             return;
@@ -86,6 +94,13 @@ class FlowParticle {
 
     updateParticle(volume, options, bass) {
         this.options = options
+        if (this.waiting > 0) {
+            this.waiting--;
+            if (this.waiting === 0) {
+                this.reset(volume, options); // Coloured by the volume now, like any other new line
+            }
+            return;
+        }
         this.timer--;
         if (this.timer >= 1) {
             let x = Math.floor(this.x / this.effect.cellSize);

@@ -10,11 +10,21 @@ const opened = {};
 // Subclasses must provide a static title and defaultProfiles, draw() and getProfileHue(), and call start() at the end of their constructor.
 // Most will also list their settings, which become controls in the panel (see panel.js).
 class BaseVisualiser {
-    constructor(audioPromise) {
+    // The name shown on screen. The title is also used to store profiles, so to rename a visualiser, override this instead
+    static get label() {
+        return this.title;
+    }
+
+    // pickProfile is optional. It's given the ProfileList and returns the index of the profile to start on, instead of the last one shown.
+    // Selecting it afterwards would be too late for anything the subclass creates from the profile, such as Flow Field's lines
+    constructor(audioPromise, pickProfile) {
         // this.constructor is the subclass being created, like getClass() in Java
         this.name = this.constructor.title;
         opened[this.name] ??= new ProfileList(this.name, this.constructor.defaultProfiles, this.settingDefaults());
         this.profileList = opened[this.name];
+        if (pickProfile) {
+            this.profileList.select(pickProfile(this.profileList));
+        }
 
         this.canvas = this.freshCanvas();
         // 3D visualisers leave ctx out and set up their own drawing, as a canvas can only ever be one or the other

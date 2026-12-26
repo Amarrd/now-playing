@@ -32,7 +32,7 @@ The album comes from [MusicBrainz](https://musicbrainz.org/), which is free and 
 
 Press 'L' to show or hide an input level meter, for setting the gain of whatever feeds the audio input.
 
-Press 'B' to show or hide a bass monitor, comparing the bass in the music with the level that Flow Field's Bass thickness and Bass curve and Flock's Bass wave follow, and when it thinks new notes start.
+Press 'B' to show or hide a bass monitor, comparing the bass in the music with the level that Flow's Bass thickness and Bass curve and Flock's Bass wave follow, and when it thinks new notes start.
 
 Press 'P' to show or hide a performance bar: frames a second, a graph of the last 4 seconds with late frames in orange, the slowest frame in that time, how long the app's own code takes each frame, and the size being drawn. A low frame rate with a low code time means the graphics card can't keep up, so try a smaller window. A high code time means the processor can't, so try fewer birds or particles.
 
@@ -91,8 +91,8 @@ class PulseVisualiser extends BaseVisualiser {
     static title = 'Pulse';
     static defaultProfiles = require('./defaultProfiles.json');
 
-    constructor(audioPromise) {
-        super(audioPromise);
+    constructor(audioPromise, pickProfile) {
+        super(audioPromise, pickProfile);
         // Set up any fields of your own here, before start()
         this.start();
     }

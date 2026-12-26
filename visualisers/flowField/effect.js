@@ -16,6 +16,8 @@ class FlowEffect {
         this.counter = 0;
         this.updateEffect(0, options);
         this.updateParticleCount(options);
+        // Only here, not when the profile changes: by then the lines are already at different stages
+        this.particles.forEach(particle => particle.wait());
     }
 
     resize(width, height) {

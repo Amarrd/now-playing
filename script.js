@@ -49,12 +49,12 @@ var controlsFor; // What the controls were last built for (see refreshControls)
 var transitionTimer;
 var profileLocked = false; // Stops the timed profile changes for now. Not saved, so it's off again next time
 
-function startVisualiser(showName = true) {
-	currentVisualiser = new visualisers[visualiserIndex](audioPromise);
+function startVisualiser(showName = true, pickProfile) {
+	currentVisualiser = new visualisers[visualiserIndex](audioPromise, pickProfile);
 	showControls();
 	// The panel's header already shows the name
 	if (showName && !panel.isOpen) {
-		utils.showTitle(currentVisualiser.name);
+		utils.showTitle(currentVisualiser.constructor.label);
 	}
 	restartTransition();
 }
@@ -86,7 +86,7 @@ function visualiserPicker() {
 	return {
 		settings: [{
 			key: 'visualiser', type: 'choice',
-			options: visualisers.map((visualiser, index) => ({ value: index, label: visualiser.title })),
+			options: visualisers.map((visualiser, index) => ({ value: index, label: visualiser.label })),
 		}],
 		get: () => visualiserIndex,
 		set: (key, index) => selectVisualiser(index),
@@ -277,11 +277,11 @@ function musicStopped() {
 	fadeOut('#current-song');
 }
 
-function selectVisualiser(index, showName) {
+function selectVisualiser(index, showName, pickProfile) {
 	visualiserIndex = index;
 	localStorage.setItem('currentVisualiser', index);
 	currentVisualiser.teardown();
-	startVisualiser(showName);
+	startVisualiser(showName, pickProfile);
 }
 
 function selectProfile(index) {
@@ -359,8 +359,8 @@ function randomOther(index, length) {
 // Always a different visualiser, then one of its profiles other than the one it last showed.
 // Doesn't show the name, which would be distracting every time
 function shuffle() {
-	selectVisualiser(randomOther(visualiserIndex, visualisers.length), false);
-	selectProfile(randomOther(currentVisualiser.profileIndex, currentVisualiser.profiles.length));
+	selectVisualiser(randomOther(visualiserIndex, visualisers.length), false, ({ index, profiles }) => randomOther(index, profiles.length));
+	console.log('Changed to profile ' + currentVisualiser.profileList.number);
 }
 
 // Starts counting from now, so a profile always gets its full time
@@ -796,7 +796,7 @@ function keyReleased(event) {
 	}
 	if (event.shiftKey && event.key === 'S') {
 		const blob = new Blob([JSON.stringify(currentVisualiser.profiles)], { type: 'application/json' });
-		saveToFile(blob, currentVisualiser.name + ' profiles', '.json')
+		saveToFile(blob, currentVisualiser.constructor.label + ' profiles', '.json')
 	}
 }
 

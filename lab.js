@@ -90,7 +90,7 @@ function measure(now) {
 const COMPARED = [
 	{ key: 'size', label: 'Circles: size', value: (entry, name) => entry[name].size },
 	{ key: 'colour', label: 'Circles: colour', value: (entry, name) => entry[name].colour },
-	{ key: 'flow', label: 'Flow Field: volume', value: entry => entry.flow },
+	{ key: 'flow', label: 'Flow: volume', value: entry => entry.flow },
 	{ key: 'hit', label: 'Band signals: hits', value: (entry, name) => entry[name].hit },
 ];
 

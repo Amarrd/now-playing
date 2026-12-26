@@ -47,9 +47,9 @@ function findConflicts() {
 // e.g. "Circles 2, Flock 1"
 function list(profiles) {
 	return profiles.map(({ name, id }) => {
-		const { defaultProfiles } = visualisers.find(visualiser => visualiser.title === name);
+		const { defaultProfiles, label } = visualisers.find(visualiser => visualiser.title === name);
 		const number = storage.profileIds(name, defaultProfiles.length).indexOf(id) + 1;
-		return number > 0 ? `${name} ${number}` : `${name} (deleted)`;
+		return number > 0 ? `${label} ${number}` : `${label} (deleted)`;
 	}).join(', ');
 }
 

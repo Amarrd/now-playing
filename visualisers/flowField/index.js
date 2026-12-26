@@ -5,10 +5,11 @@ const BIGGEST_SWELL = 12; // How many line widths the loudest bass adds, with Ba
 
 class FlowVisualiser extends BaseVisualiser {
     static title = 'Flow Field';
+    static label = 'Flow';
     static defaultProfiles = require('./defaultProfiles.json');
 
-    constructor(audioPromise) {
-        super(audioPromise);
+    constructor(audioPromise, pickProfile) {
+        super(audioPromise, pickProfile);
         this.maxV = 0;
         this.effect = new Effect.FlowEffect(this.canvas, this.profile);
         this.effect.render(this.ctx, 1);

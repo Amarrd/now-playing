@@ -10,8 +10,8 @@ class CircleVisualiser extends BaseVisualiser {
     static title = 'Circles';
     static defaultProfiles = require('./defaultProfiles.json');
 
-    constructor(audioPromise) {
-        super(audioPromise);
+    constructor(audioPromise, pickProfile) {
+        super(audioPromise, pickProfile);
         this.directionModifier = 1;
         this.totalDots = 0;
         this.dotSizes = [];

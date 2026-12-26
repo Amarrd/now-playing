@@ -32,8 +32,8 @@ class FlockVisualiser extends BaseVisualiser {
     static defaultProfiles = require('./defaultProfiles.json');
     static is3d = true;
 
-    constructor(audioPromise) {
-        super(audioPromise);
+    constructor(audioPromise, pickProfile) {
+        super(audioPromise, pickProfile);
         this.flock = new Flock();
         this.swell = new Swell();
         this.rgb = [0, 0, 0];
