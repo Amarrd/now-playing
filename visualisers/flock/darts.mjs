@@ -7,6 +7,7 @@ import {
     WebGLRenderer,
 } from 'three';
 import { SHAPES } from './shapes.mjs';
+import { varied } from './simulation.js';
 
 const FULL_BEAT = Math.PI * 2;
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
@@ -28,7 +29,6 @@ const ABOVE = 0.85;
 const SURROUNDINGS_HEIGHT = 128; // In pixels. Three.js needs it twice as wide, and works out how sharp reflections are from the size
 
 const MOST_VARIATION = 0.8; // With Lightness variation at 100, birds go from this much darker than their colour to this much brighter
-const MOST_SIZE_VARIATION = 0.6; // The same for Size variation: at 100, from this much smaller than Size to this much bigger
 
 // The drawing that's repeated for each bird. beats: how far each bird is through its beat, in radians
 function drawingOf({ corners, swing }, beats) {
@@ -47,12 +47,6 @@ function addBeating(material, movement) {
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 transformed.xy += swing.xy * sin(beat - swing.z) * movement;`);
     };
-}
-
-// From -1 to 1, always the same for each bird, and averages out over the flock. Multiples of some fractions, such as the golden
-// ratio, are spread evenly. A different step gives values that don't go together with the first ones
-function varied(bird, step) {
-    return bird * step % 1 * 2 - 1;
 }
 
 // amount: 0 gives from, 1 gives to
@@ -182,9 +176,9 @@ export class Darts {
     }
 
     // Turns each bird to face where it's going, leaning into its turns, and moves its beat on by how far it has flown. colourOf(bird) gives its colour as [r, g, b].
-    // variation: how much lighter or darker than that each bird is, 0 to 1. sizeVariation: how much smaller or bigger than size, 0 to 1
-    place(flock, usualSize, elapsed, colourOf, variation, sizeVariation) {
-        const { positions, velocities, pushes } = flock;
+    // variation: how much lighter or darker than that each bird is, 0 to 1.
+    place(flock, usualSize, elapsed, colourOf, variation) {
+        const { positions, velocities, pushes, sizes } = flock;
         const matrices = this.birds.instanceMatrix.array;
         const colours = this.birds.instanceColor.array;
         const { ups, beats } = this;
@@ -207,7 +201,7 @@ export class Darts {
             sx /= length; sy /= length; sz /= length;
             const ux = fy * sz - fz * sy, uy = fz * sx - fx * sz, uz = fx * sy - fy * sx;
 
-            const size = usualSize * (1 + varied(bird, 0.754878) * MOST_SIZE_VARIATION * sizeVariation);
+            const size = usualSize * sizes[bird];
             const m = bird * 16;
             matrices[m] = sx * size; matrices[m + 1] = sy * size; matrices[m + 2] = sz * size; matrices[m + 3] = 0;
             matrices[m + 4] = ux * size; matrices[m + 5] = uy * size; matrices[m + 6] = uz * size; matrices[m + 7] = 0;

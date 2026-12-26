@@ -67,6 +67,10 @@ class FlockVisualiser extends BaseVisualiser {
             { key: 'stir', label: 'Stir with volume', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             { key: 'swerve', label: 'Swerve', type: 'slider', tab: 'Motion', min: 0, max: 100, step: 5, default: 0 },
             {
+                key: 'swerveVariation', label: 'Swerve variation', type: 'slider', tab: 'Motion', visible: () => this.profile.swerve > 0,
+                min: 0, max: 100, step: 5, default: 0,
+            },
+            {
                 key: 'turnTime', label: 'Turn time', type: 'slider', tab: 'Motion', min: 0.1, max: 1, step: 0.05, default: TURN_SECONDS,
                 format: seconds => `${seconds} s`,
             },
@@ -192,7 +196,7 @@ class FlockVisualiser extends BaseVisualiser {
             this.colours = this.gradientArray.map(toRgb);
             this.gradientHsl = this.gradientArray.map(toHsl);
         }
-        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird), profile.variation / 100, profile.sizeVariation / 100);
+        this.darts.place(flock, profile.birdSize, elapsed, bird => this.colourOf(bird), profile.variation / 100);
 
         const catchUp = 1 - Math.exp(-elapsed / FOLLOW_SECONDS);
         this.lookingAt = this.lookingAt.map((value, axis) => value + (flock.centre[axis] - value) * catchUp);

@@ -14,6 +14,9 @@
 const CRUISING_SPEED = 12; // Units a second, with Speed at 50. A bird is about 1 unit long
 const MOST_NEIGHBOURS = 24; // Enough to flock well. Looking at every bird nearby would be slow in a tight flock
 const SIGHT = 2; // How far birds can see, compared with how far apart they like to be
+// With Size variation at 100, birds go from this much smaller than usual to this much bigger. Must stay below SIGHT - 1, or
+// big ones couldn't see everyone they want to keep away from
+const MOST_SIZE_VARIATION = 0.6;
 const PERSONAL_SPACE = 30; // How firmly birds avoid each other
 // These three, and TURN_SECONDS below, are where their sliders start. The settings are in index.js
 const WIND = 7;
@@ -25,6 +28,7 @@ const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't 
 const SPEED_RANGE = [0.6, 2];
 const WIND_RANGE = [0.5, 4];
 const TURN_ANGLE = Math.PI; // How far a swell turns the flock, with Swerve at 100
+const MOST_TURN_VARIATION = 0.5; // With Swerve variation at 100, turns go from this much smaller than usual to this much bigger
 const TURN_SECONDS = 0.5; // How long a turn takes. Shorter is more of a jolt, longer is more of a sway
 const SWELL_STARTS = 0.3; // Smaller ones don't turn the flock
 const SWELL_ENDS = 0.1;
@@ -38,6 +42,12 @@ const RIPPLE_JITTER = 0.6; // How much birds differ in how quickly they pass the
 const RIPPLE_START = 1; // Birds this close to the first one, compared with how far they can see, light up with it
 const RIPPLE_BODY = 1.2; // The main body of the flock, compared with the typical distance from the centre
 
+// From -1 to 1, always the same for each bird, and averages out over the flock. Multiples of some fractions, such as the golden
+// ratio, are spread evenly. A different step gives values that don't go together with the first ones
+function varied(bird, step) {
+    return bird * step % 1 * 2 - 1;
+}
+
 // What to multiply by. amount: how much of the range to use, 0 to 1
 function stirred([quietest, fullest], fullness, amount) {
     return 1 + (quietest + (fullest - quietest) * fullness - 1) * amount;
@@ -46,6 +56,7 @@ function stirred([quietest, fullest], fullness, amount) {
 class Flock {
     constructor() {
         this.count = 0;
+        this.sizeVariation = 0;
         this.time = Math.random() * 1000; // So it doesn't start the same way each time
         this.centre = [0, 0, 0];
         this.spread = 10; // Typical distance from the centre
@@ -56,6 +67,7 @@ class Flock {
         this.swelling = false;
         this.sinceTurn = Infinity; // Seconds since the last turn started
         this.side = 1; // Which way the flock last turned: 1 or -1
+        this.turnSize = 1; // How big the last turn was, compared with the usual
         this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
         this.clock = 0; // Seconds, for the ripple
@@ -91,6 +103,7 @@ class Flock {
         this.delays = delays;
         this.nextInCell = new Int32Array(count);
         this.count = count;
+        this.setSizes(this.sizeVariation);
         for (let i = before * 3; i < count * 3; i += 3) {
             for (let axis = 0; axis < 3; axis++) {
                 this.positions[i + axis] = this.centre[axis] + (Math.random() + Math.random() + Math.random() - 1.5) * 16; // Adding them up makes a soft cloud, not a cube
@@ -98,6 +111,12 @@ class Flock {
             }
             this.velocities[i] += CRUISING_SPEED;
         }
+    }
+
+    // How big each bird is, compared with the usual size. Never changes with the music. variation: 0 to 100
+    setSizes(variation) {
+        this.sizeVariation = variation;
+        this.sizes = Float32Array.from({ length: this.count }, (_, bird) => 1 + varied(bird, 0.754878) * MOST_SIZE_VARIATION * variation / 100);
     }
 
     // Sorts birds into a grid of cells as wide as they can see, so each only has to look in the cells around it
@@ -118,13 +137,15 @@ class Flock {
 
     // Returns how fast the whole flock is turning, in radians a second. A swell starts a turn, which then plays out in full
     // whatever the music does. Swells that come before it has finished are ignored
-    updateSwerve(seconds, swell, amount, turnSeconds) {
+    // variation: how much the size of each turn differs, 0 to 1
+    updateSwerve(seconds, swell, amount, turnSeconds, variation) {
         this.sinceTurn += seconds;
         if (!this.swelling && swell > SWELL_STARTS) {
             this.swelling = true;
             if (this.sinceTurn >= turnSeconds) {
                 this.sinceTurn = 0;
                 this.side = -this.side; // The other way to the last, or the flock would keep leaning to one side
+                this.turnSize = 1 + (Math.random() * 2 - 1) * MOST_TURN_VARIATION * variation;
                 this.rippleDue = true; // A ripple goes with each turn
             }
         } else if (this.swelling && swell < SWELL_ENDS) {
@@ -135,7 +156,7 @@ class Flock {
         }
         // Starts gently, is fastest half way and ends gently. Adds up to the whole angle
         const ease = 1 - Math.cos(2 * Math.PI * this.sinceTurn / turnSeconds);
-        return this.side * amount * TURN_ANGLE * ease / turnSeconds;
+        return this.side * this.turnSize * amount * TURN_ANGLE * ease / turnSeconds;
     }
 
     // Starts the latest bass in the middle, and moves what was already there outwards
@@ -194,14 +215,18 @@ class Flock {
         return rippleSeconds * sight / (2 * this.spread * EDGE);
     }
 
-    // spacing: how far apart birds like to be. roaming: a distance. turnTime: seconds. rippleSeconds: how long a ripple
-    // takes to cross the flock, or 0 for none. reach: how much of the way across it gets, where 100 is no limit.
-    // fade: how long a bird stays lit, in seconds. wind and homing: how strong they are. The other settings: 0 to 100.
-    // bass, fullness and swell: 0 to 1
+    // spacing: how far apart birds of the usual size like to be. Bigger ones keep more room and smaller ones less.
+    // roaming: a distance. turnTime: seconds. rippleSeconds: how long a ripple takes to cross the flock, or 0 for none.
+    // reach: how much of the way across it gets, where 100 is no limit. fade: how long a bird stays lit, in seconds.
+    // wind and homing: how strong they are. The other settings: 0 to 100. bass, fullness and swell: 0 to 1
     update(elapsed, {
         spacing, speed: usualSpeed, together, follow, wind: usualWind = WIND, homing: usualHoming = HOMING, roaming = ROAMING_DISTANCE,
         stir = 0, swerve = 0, turnTime = TURN_SECONDS, bassWave = 0, rippleSeconds = 0, reach = 100, fade = 0.4,
+        sizeVariation = 0, swerveVariation = 0,
     }, { bass = 0, fullness = 0, swell = 0 } = {}) {
+        if (sizeVariation !== this.sizeVariation) {
+            this.setSizes(sizeVariation);
+        }
         const faster = stirred(SPEED_RANGE, fullness, stir / 100);
         const speed = usualSpeed * faster;
         const wind = usualWind * stirred(WIND_RANGE, fullness, stir / 100);
@@ -213,7 +238,7 @@ class Flock {
         this.time += seconds * speed / 50;
         this.fillCells(sight);
         this.moveWave(elapsed, bass);
-        const turning = this.updateSwerve(seconds, swell, swerve / 100, turnTime);
+        const turning = this.updateSwerve(seconds, swell, swerve / 100, turnTime, swerveVariation / 100);
         this.clock += seconds;
         const rippling = rippleSeconds > 0;
         if (this.rippleDue && rippling) {
@@ -223,7 +248,7 @@ class Flock {
         const rippleDelay = this.rippleDelay(rippleSeconds, sight);
         // Ripples all travel at the same speed, so how long one has been going says how far it has got
         const longest = reach < 100 ? rippleSeconds * reach / 100 : Infinity;
-        const { litAt, carried, strengths, delays, clock } = this;
+        const { litAt, carried, strengths, delays, clock, sizes } = this;
         const bassPush = BASS_PUSH * bassWave / 100 * speed / 50; // Less for slow birds, or it would throw them about
         const [centreX, centreY, centreZ] = this.centre;
         const edge = this.spread * EDGE;
@@ -271,8 +296,9 @@ class Flock {
                     }
                     sumX += dx; sumY += dy; sumZ += dz;
                     headX += velocities[o]; headY += velocities[o + 1]; headZ += velocities[o + 2];
-                    if (distance < spacing) {
-                        const crowding = (1 - distance / spacing) / distance;
+                    const gap = spacing * (sizes[bird] + sizes[other]) / 2; // The same for both, so neither pushes harder
+                    if (distance < gap) {
+                        const crowding = (1 - distance / gap) / distance;
                         awayX -= dx * crowding; awayY -= dy * crowding; awayZ -= dz * crowding;
                     }
                 }
@@ -356,4 +382,4 @@ class Flock {
     }
 }
 
-module.exports = { Flock, CRUISING_SPEED, EDGE, WIND, HOMING, ROAMING_DISTANCE, TURN_SECONDS };
+module.exports = { Flock, varied, CRUISING_SPEED, EDGE, WIND, HOMING, ROAMING_DISTANCE, TURN_SECONDS };
