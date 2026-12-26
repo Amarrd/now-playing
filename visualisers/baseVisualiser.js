@@ -1,38 +1,20 @@
 const Microphone = require('../microphone');
+const ProfileList = require('../profileList');
 const storage = require('../profileStorage');
 const utils = require('../utils');
-
-const SAME_CHANGE_MS = 1000; // Changes to one setting closer together than this are undone as one, e.g. dragging a slider
-const MOST_UNDO_STEPS = 50;
-const RESET = 'reset';
 
 // The profiles of each visualiser shown so far, by name. Kept when switching, so unsaved changes are still there on the way back
 const opened = {};
 
 // Shared setup, frame loop and teardown for every visualiser.
-// Subclasses must provide a static title, draw() and getProfileHue(), and call start() at the end of their constructor.
+// Subclasses must provide a static title and defaultProfiles, draw() and getProfileHue(), and call start() at the end of their constructor.
 // Most will also list their settings, which become controls in the panel (see panel.js).
 class BaseVisualiser {
-    constructor(defaultProfiles, audioPromise) {
+    constructor(audioPromise) {
         // this.constructor is the subclass being created, like getClass() in Java
         this.name = this.constructor.title;
-        // Copies, because require() returns the same array each time and profiles are edited in place
-        this.defaultProfiles = defaultProfiles.map(profile => ({ ...this.settingDefaults(), ...structuredClone(profile) }));
-        if (!opened[this.name]) {
-            const profiles = utils.loadProfiles(this);
-            opened[this.name] = {
-                name: this.name,
-                defaultProfiles: this.defaultProfiles,
-                profiles,
-                undoSteps: profiles.map(() => []), // Separate for each profile, oldest first
-            };
-        }
-        this.profiles = opened[this.name].profiles;
-        this.undoSteps = opened[this.name].undoSteps;
-        this.profileIndex = Number(localStorage.getItem(`${this.name}-profileIndex`)) || 0;
-        if (!this.profiles[this.profileIndex]) {
-            this.profileIndex = 0; // The one showing last time has been removed
-        }
+        opened[this.name] ??= new ProfileList(this.name, this.constructor.defaultProfiles, this.settingDefaults());
+        this.profileList = opened[this.name];
 
         this.canvas = this.freshCanvas();
         // 3D visualisers leave ctx out and set up their own drawing, as a canvas can only ever be one or the other
@@ -51,26 +33,15 @@ class BaseVisualiser {
 
     // For every visualiser shown so far, not just the current one
     static hasUnsavedChanges() {
-        return Object.values(opened).some(utils.hasUnsavedChanges);
+        return Object.values(opened).some(list => list.changedIds().length > 0);
     }
 
     // Runs change, which replaces the shared profiles, then loads the new ones. Any with unsaved changes are left as they are
     static changeSharedProfiles(change) {
-        const unchanged = Object.values(opened).flatMap(visualiser => visualiser.profiles
-            .map((_, index) => ({ visualiser, index }))
-            .filter(({ index }) => {
-                const changed = utils.hasProfileChanged(visualiser, index);
-                if (changed) {
-                    storage.keepBase(visualiser.name, index + 1);
-                }
-                return !changed;
-            }));
+        const changed = Object.values(opened).map(list => ({ list, ids: list.changedIds() }));
+        changed.forEach(({ list, ids }) => ids.forEach(id => storage.keepBase(list.name, id)));
         change();
-        unchanged
-            .filter(({ visualiser, index }) => utils.hasProfileChanged(visualiser, index))
-            .forEach(({ visualiser, index }) => {
-                visualiser.profiles[index] = utils.loadProfiles(visualiser)[index];
-            });
+        changed.forEach(({ list, ids }) => list.reload(ids));
     }
 
     // Replaces the last visualiser's canvas, which may have been used for the other kind of drawing
@@ -82,7 +53,15 @@ class BaseVisualiser {
     }
 
     get profile() {
-        return this.profiles[this.profileIndex];
+        return this.profileList.current;
+    }
+
+    get profiles() {
+        return this.profileList.profiles;
+    }
+
+    get profileIndex() {
+        return this.profileList.index;
     }
 
     // The visualiser's controls. Each key is the profile value it changes
@@ -112,64 +91,30 @@ class BaseVisualiser {
                 }
                 this.rememberForUndo(key);
                 this.profile[key] = value;
-                this.updateControls();
-                utils.updateTheme(this);
+                this.showProfile();
             },
         };
     }
 
     // Call before changing the profile, with the key of the setting. Keeps a copy to go back to
     rememberForUndo(key) {
-        const steps = this.undoSteps[this.profileIndex];
-        const last = steps.at(-1);
-        const now = performance.now();
-        if (last && last.key === key && now - last.time < SAME_CHANGE_MS) {
-            last.time = now;
-            return;
-        }
-        steps.push({ key, time: now, profile: structuredClone(this.profile), saved: utils.savedProfile(this) });
-        if (steps.length > MOST_UNDO_STEPS) {
-            steps.shift();
-        }
-    }
-
-    // Puts back the copy from before the last change. Returns the key of what was undone, or null if there's nothing left
-    undo() {
-        const step = this.undoSteps[this.profileIndex].pop();
-        if (!step) {
-            return null;
-        }
-        // Resetting deletes the saved copy, so that needs to come back too
-        const restoreSaved = step.key === RESET && step.saved !== null;
-        // Skip steps where nothing changed in the end, such as moving a slider and putting it back
-        if (!restoreSaved && JSON.stringify(step.profile) === JSON.stringify(this.profile)) {
-            return this.undo();
-        }
-        if (restoreSaved) {
-            utils.restoreSavedProfile(this, step.saved);
-        }
-        this.profiles[this.profileIndex] = step.profile;
-        this.updateControls();
-        utils.updateTheme(this);
-        return step.key;
-    }
-
-    resetProfile() {
-        this.rememberForUndo(RESET);
-        utils.resetProfile(this);
+        this.profileList.rememberForUndo(key);
     }
 
     selectProfile(index) {
-        this.profileIndex = index;
-        localStorage.setItem(`${this.name}-profileIndex`, index);
+        this.profileList.select(index);
+        this.showProfile();
+    }
+
+    // Call after switching to a different profile, or replacing the current one
+    showProfile() {
         this.updateControls();
         utils.updateTheme(this);
     }
 
     // Not part of the constructor: these call subclass methods, which need the subclass's own fields to be set first
     start() {
-        this.updateControls();
-        utils.updateTheme(this);
+        this.showProfile();
         this.animate();
     }
 

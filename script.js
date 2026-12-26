@@ -45,6 +45,7 @@ if (!visualisers[visualiserIndex]) {
 var panel;
 var historyPanel;
 var controllerPanel;
+var controlsFor; // What the controls were last built for (see refreshControls)
 var transitionTimer;
 var profileLocked = false; // Stops the timed profile changes for now. Not saved, so it's off again next time
 
@@ -59,11 +60,26 @@ function startVisualiser(showName = true) {
 }
 
 function showControls() {
+	controlsFor = controlsKey();
 	panel.show({
 		header: visualiserPicker(),
 		tabs: [currentVisualiser.settingsSource, appSettings],
 		footer: profilePicker(currentVisualiser),
 	});
+}
+
+// The number of profiles, and the buttons for sending them, are fixed when the controls are built
+function controlsKey() {
+	return JSON.stringify([currentVisualiser.profileList.ids, profileSync.isConnected()]);
+}
+
+// Builds them again only if needed, as that moves the highlight back to the first button in a row
+function refreshControls() {
+	if (controlsKey() === controlsFor) {
+		panel.refresh();
+	} else {
+		showControls();
+	}
 }
 
 function visualiserPicker() {
@@ -84,10 +100,17 @@ function profilePicker(visualiser) {
 			{
 				key: 'profileActions', type: 'buttons',
 				buttons: [
-					{ label: 'Save', run: () => utils.saveProfile(visualiser) },
+					{ label: 'Save', run: saveProfile },
 					{ label: 'Reset', run: resetProfile },
 					// Left out for anyone just visiting the site
 					...(profileSync.isConnected() ? [{ label: 'Send', run: () => syncProfiles(profileSync.sendProfiles) }] : []),
+				],
+			},
+			{
+				key: 'profileList', type: 'buttons',
+				buttons: [
+					{ label: 'Copy', run: copyProfile },
+					{ label: 'Delete', run: deleteProfile },
 				],
 			},
 		],
@@ -173,25 +196,20 @@ function toggleFullscreen() {
 
 function connectToGitHub() {
 	profileSync.createTokenDialogue(() => {
-		showControls(); // Adds the Send button
-		showSyncedProfile();
+		showCurrentProfile();
 	});
 }
 
 // Fetches or sends, then shows the current profile again in case it was replaced
 async function syncProfiles(sync) {
-	const wasConnected = profileSync.isConnected();
 	await sync();
-	if (profileSync.isConnected() !== wasConnected) {
-		showControls(); // The token was turned down, so swap the Send button for the one to enter another
-	}
-	showSyncedProfile();
+	showCurrentProfile();
 }
 
-function showSyncedProfile() {
-	currentVisualiser.updateControls();
-	utils.updateTheme(currentVisualiser);
-	panel.refresh();
+// After anything that can replace the current profile, or change how many there are
+function showCurrentProfile() {
+	currentVisualiser.showProfile();
+	refreshControls();
 }
 
 function enterCredentials() {
@@ -268,7 +286,7 @@ function selectVisualiser(index, showName) {
 
 function selectProfile(index) {
 	currentVisualiser.selectProfile(index);
-	console.log('Changed to profile ' + utils.profileNumber(currentVisualiser));
+	console.log('Changed to profile ' + currentVisualiser.profileList.number);
 	panel.refresh();
 	restartTransition();
 }
@@ -278,14 +296,45 @@ function step(index, direction, length) {
 	return (index + direction + length) % length;
 }
 
+function saveProfile() {
+	const { profileList } = currentVisualiser;
+	profileList.save();
+	console.log(`Saved profile ${profileList.number}`, profileList.current);
+	utils.showToast(`Profile ${profileList.number} saved`);
+}
+
 function resetProfile() {
-	currentVisualiser.resetProfile();
-	panel.refresh();
+	const { profileList } = currentVisualiser;
+	const { number } = profileList;
+	profileList.reset();
+	showCurrentProfile();
+	utils.showToast(`Profile ${number} reset`);
+}
+
+function copyProfile() {
+	const { profileList } = currentVisualiser;
+	const { number } = profileList;
+	profileList.copy();
+	showCurrentProfile();
+	restartTransition();
+	utils.showToast(`Profile ${number} copied to ${profileList.number}`);
+}
+
+function deleteProfile() {
+	const { profileList } = currentVisualiser;
+	const { number } = profileList;
+	if (!profileList.delete()) {
+		utils.showToast("The only profile can't be deleted");
+		return;
+	}
+	showCurrentProfile();
+	restartTransition();
+	utils.showToast(`Profile ${number} deleted. Undo brings it back`);
 }
 
 function undo() {
-	const key = currentVisualiser.undo();
-	panel.refresh();
+	const key = currentVisualiser.profileList.undo();
+	showCurrentProfile();
 	if (key === null) {
 		utils.showToast('Nothing to undo');
 		return;
@@ -638,7 +687,7 @@ const whenOpen = {
 	next: { does: 'Switch tab', run: () => panel.nextTab(1) },
 	previousProfile: { does: 'Switch profile', run: () => nextProfile(-1) },
 	nextProfile: { does: 'Switch profile', run: () => nextProfile(1) },
-	save: { does: 'Save the profile', run: () => utils.saveProfile(currentVisualiser) },
+	save: { does: 'Save the profile', run: saveProfile },
 	undo: undoAction,
 	leftStick: undoAction,
 };

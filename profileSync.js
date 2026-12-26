@@ -16,53 +16,67 @@ let agreedTo = null; // The conflicts last warned about. Sending again with the 
 const names = visualisers.map(visualiser => visualiser.title);
 const pathFor = name => `profiles/${name.toLowerCase().replaceAll(' ', '-')}.json`; // e.g. profiles/flow-field.json
 
-// Gets the shared profiles. Returns the sha of each visualiser's file, by name
+const isDeleted = ({ name, id }) => storage.getSaved(name, id) === storage.DELETED;
+
+// Gets the shared profiles. Returns the sha of each visualiser's file, by name, and any profiles that were deleted here
+// but changed on another device. Those come back, as there'd be no way to see the change before deciding
 async function fetchShared() {
 	const files = await Promise.all(names.map(name => dataRepo.read(pathFor(name))));
+	let revived = [];
 	BaseVisualiser.changeSharedProfiles(() => {
 		names.forEach((name, index) => {
 			storage.setShared(name, files[index].content || {});
 			// Nothing left to send if the shared one is now the same
-			storage.savedNumbers(name)
-				.filter(number => storage.getSaved(name, number) === storage.getShared(name, number))
-				.forEach(number => storage.removeSaved(name, number));
+			storage.savedIds(name)
+				.filter(id => storage.getSaved(name, id) === storage.getShared(name, id))
+				.forEach(id => storage.removeSaved(name, id));
 		});
+		revived = findConflicts().filter(isDeleted);
+		revived.forEach(({ name, id }) => storage.removeSaved(name, id));
 	});
-	return Object.fromEntries(names.map((name, index) => [name, files[index].sha]));
+	return { shas: Object.fromEntries(names.map((name, index) => [name, files[index].sha])), revived };
 }
 
-// Saved here, and also sent by another device since: { name, number, shared }
+// Saved here, and also sent by another device since: { name, id, shared }
 function findConflicts() {
-	return names.flatMap(name => storage.savedNumbers(name)
-		.map(number => ({ name, number, shared: storage.getShared(name, number) }))
-		.filter(({ number, shared }) => shared !== null && shared !== storage.getBase(name, number)));
+	return names.flatMap(name => storage.savedIds(name)
+		.map(id => ({ name, id, shared: storage.getShared(name, id) }))
+		.filter(({ id, shared }) => shared !== null && shared !== storage.getBase(name, id)));
 }
 
 // e.g. "Circles 2, Flock 1"
 function list(profiles) {
-	return profiles.map(({ name, number }) => `${name} ${number}`).join(', ');
+	return profiles.map(({ name, id }) => {
+		const { defaultProfiles } = visualisers.find(visualiser => visualiser.title === name);
+		const number = storage.profileIds(name, defaultProfiles.length).indexOf(id) + 1;
+		return number > 0 ? `${name} ${number}` : `${name} (deleted)`;
+	}).join(', ');
 }
 
 async function sendFile(name, sha) {
-	const sent = storage.savedNumbers(name).map(number => ({ name, number, profile: storage.getSaved(name, number) }));
+	const sent = storage.savedIds(name).map(id => ({ name, id, profile: storage.getSaved(name, id) }));
 	if (sent.length === 0) {
 		return [];
 	}
 	// Starts from everything already in the file, which may have profiles this version of the app doesn't
 	const content = storage.allShared(name);
-	sent.forEach(({ number, profile }) => {
-		content[number] = JSON.parse(profile);
+	sent.forEach(({ id, profile }) => {
+		content[id] = JSON.parse(profile);
 	});
 	await dataRepo.write(pathFor(name), content, sha, `Update ${list(sent)}`);
 	storage.setShared(name, content);
-	sent.forEach(({ number, profile }) => {
-		if (storage.getSaved(name, number) === profile) {
-			storage.removeSaved(name, number);
-		} else if (storage.getSaved(name, number) !== null) {
-			storage.setBase(name, number, profile); // Saved again while this was sending
+	sent.forEach(({ id, profile }) => {
+		if (storage.getSaved(name, id) === profile) {
+			storage.removeSaved(name, id);
+		} else if (storage.getSaved(name, id) !== null) {
+			storage.setBase(name, id, profile); // Saved again while this was sending
 		}
 	});
 	return sent;
+}
+
+function describeRevived(revived) {
+	return `Not deleted, as another device has changed it: ${list(revived)}`;
 }
 
 function explain(error) {
@@ -107,19 +121,19 @@ async function fetchProfiles(allFine) {
 		return false;
 	}
 	return run(async () => {
-		await fetchShared();
+		const { revived } = await fetchShared();
 		const conflicts = findConflicts();
 		console.log('Fetched the shared profiles');
 		return conflicts.length > 0
 			? `Changed here and on another device: ${list(conflicts)}. Send to keep these, or Reset to use the others`
-			: allFine;
+			: revived.length > 0 ? describeRevived(revived) : allFine;
 	});
 }
 
 // Sends every saved profile, for all the visualisers. Asks for a second press before replacing another device's changes
 async function sendProfiles() {
 	return run(async () => {
-		const shas = await fetchShared();
+		const { shas, revived } = await fetchShared();
 		const conflicts = findConflicts();
 		const toAgree = JSON.stringify(conflicts);
 		if (conflicts.length > 0 && toAgree !== agreedTo) {
@@ -130,6 +144,9 @@ async function sendProfiles() {
 		const sent = [];
 		for (const name of names) {
 			sent.push(...await sendFile(name, shas[name])); // One by one, as GitHub can refuse commits made at the same time
+		}
+		if (revived.length > 0) {
+			return describeRevived(revived);
 		}
 		if (sent.length === 0) {
 			return BaseVisualiser.hasUnsavedChanges() ? 'Nothing to send: save the profile first' : 'Nothing to send';

@@ -4,8 +4,9 @@ const Control = require('./control');
 class Dots extends Control {
     constructor(setting, onChange) {
         super(setting, onChange);
+        const list = this.add(this.element, 'div', 'dots-list');
         this.dots = Array.from({ length: setting.count }, (_, index) =>
-            this.addButton(this.element, 'dots-dot', index + 1, () => this.change(index)));
+            this.addButton(list, 'dots-dot', index + 1, () => this.change(index)));
     }
 
     setValue(value) {

@@ -29,10 +29,11 @@ function gradientOf(profile) {
 // A flock of paper darts in 3D. The music changes how they fly, and can change their colour
 class FlockVisualiser extends BaseVisualiser {
     static title = 'Flock';
+    static defaultProfiles = require('./defaultProfiles.json');
     static is3d = true;
 
     constructor(audioPromise) {
-        super(require('./defaultProfiles.json'), audioPromise);
+        super(audioPromise);
         this.flock = new Flock();
         this.swell = new Swell();
         this.rgb = [0, 0, 0];

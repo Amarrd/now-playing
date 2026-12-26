@@ -8,9 +8,10 @@ const STRONGEST_DYNAMICS = 4; // The power used with Dot dynamics at 100
 
 class CircleVisualiser extends BaseVisualiser {
     static title = 'Circles';
+    static defaultProfiles = require('./defaultProfiles.json');
 
     constructor(audioPromise) {
-        super(require('./defaultProfiles.json'), audioPromise);
+        super(audioPromise);
         this.directionModifier = 1;
         this.totalDots = 0;
         this.dotSizes = [];

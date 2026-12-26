@@ -801,6 +801,15 @@ body {
     font-weight: bold;
 }
 
+/* Wraps onto more rows when there are a lot */
+.dots-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 9px 12px;
+    padding: 9px 0;
+}
+
 .panel .dots-dot {
     width: 34px;
     height: 34px;

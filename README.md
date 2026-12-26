@@ -2,7 +2,7 @@
 
 A visualiser that adds profiles and control functionality to a range of JS canvas-based animations. It can optionally provide song information via an integration with ACRCloud.
 
-Click the visuals or press 'M' to open the controls. From there you can switch visualiser, pick one of its profiles, and edit, save or reset it. If a song has been detected, details can be toggled by pressing 'S'.
+Click the visuals or press 'M' to open the controls. From there you can switch visualiser, pick one of its profiles, and edit, save, reset, copy or delete it. Copy adds a new profile at the end, including any unsaved changes, and saves it straight away. Undo brings back a deleted profile, until something else is changed or the page is reloaded. If a song has been detected, details can be toggled by pressing 'S'.
 
 The profile changes every minute, except while the controls are open. Turn on Shuffle visualisers in the General tab to switch to a random profile of a different visualiser each time instead. To stay on one for a while, lock it with A or Enter while the controls are closed, and press again to unlock. The lock isn't remembered between visits. Songs are identified automatically once ACRCloud credentials have been entered, but not while it's silent. After 5 seconds of silence the song details are hidden, and once there's been 3 seconds of music again it looks up what's playing. After a miss it waits 1 minute before trying again, then 2, 4 and so on up to 10, as ACRCloud's free plan only allows 100 lookups. If the limit is reached it pauses until the next day (midnight UTC), even if the app is reopened; turning auto identify off and on again tries sooner. Both can be changed in the controls, and are remembered between visits.
 
@@ -20,7 +20,7 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | H | Click the left stick (controls closed) | Show or hide the listening history | Switch to it |
 | | Y | Identify the song | Same |
 | | Click the right stick | | Save the profile |
-| Ctrl+Z or Cmd+Z | Click the left stick | | Undo the last change to this profile, including a reset |
+| Ctrl+Z or Cmd+Z | Click the left stick | | Undo the last change to this profile, including a reset, or bring back one just deleted |
 | F | View | Fullscreen on or off | Same |
 | Shift+S | | Download the profiles as a file | Same |
 
@@ -51,7 +51,7 @@ Profiles can be shared through a private GitHub repo, `now-playing-data`, set at
 
 Save still only saves on the device. Send, next to it, commits every saved profile that hasn't been sent, for all the visualisers. Other devices fetch them when the page loads, or when they send.
 
-Fetching never replaces a profile with changes that haven't been sent. If another device has sent a different version, the app says so: Send twice to replace it, or Reset to use it. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been sent. To bring back a default after that, delete the profile from its file in the data repo.
+Fetching never replaces a profile with changes that haven't been sent. If another device has sent a different version, the app says so: Send twice to replace it, or Reset to use it. Copies and deletes are sent too. If a profile was deleted here but changed on another device, it comes back. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been sent. To bring back a default after that, or one that was deleted, remove its entry from the visualiser's file in the data repo. Deleted profiles are `null` there.
 
 Without a token, or offline, the app works as before. `profileStorage.js` explains how the versions are layered.
 
@@ -89,9 +89,10 @@ const BaseVisualiser = require('../baseVisualiser');
 
 class PulseVisualiser extends BaseVisualiser {
     static title = 'Pulse';
+    static defaultProfiles = require('./defaultProfiles.json');
 
     constructor(audioPromise) {
-        super(require('./defaultProfiles.json'), audioPromise);
+        super(audioPromise);
         // Set up any fields of your own here, before start()
         this.start();
     }
@@ -125,6 +126,7 @@ module.exports = PulseVisualiser;
 Things to know:
 
 - The title is also the name its profiles are saved under, so changing it later loses any saved ones.
+- Saved profiles are matched to `defaultProfiles.json` by position, so add new ones at the end and don't remove any. Delete them in the app instead.
 - For the sound, `this.microphone` has `getVolume()`, `getSamples()` (the level of each slice of sound, low to high), `bass.level` (0 to 1), `fullness.level` (0 to 1: how loud the music is compared with its recent loudest, over a second or so) and `signals` (see Sound lab below).
 - Optional methods: `updateControls()` runs when a setting or profile changes, for anything worth working out once and not every frame. `resize()` runs when the window changes size; call `super.resize()` first.
 - For 3D, add `static is3d = true`. The canvas is then left for you to set up, and there's no `this.ctx`. `visualisers/flock` does this with Three.js, which has to be loaded with `import`, so it's kept in its own `.mjs` file.
