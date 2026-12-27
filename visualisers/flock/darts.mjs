@@ -229,7 +229,7 @@ export class Darts {
         this.lights.left.position.set(-Math.cos(angle), 0, Math.sin(angle));
         this.scene.fog.near = distance * 0.8;
         // Where birds would disappear completely. Half the fade puts that twice as far behind the near point
-        this.scene.fog.far = distance * (0.8 + 1.6 / Math.max(fade, 0.0001));
+        this.scene.fog.far = distance * (0.8 + 1.6 / Math.max(fade * 2, 0.0001));
         this.renderer.render(this.scene, this.camera);
     }
 
