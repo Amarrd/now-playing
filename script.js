@@ -537,9 +537,29 @@ function toMono(audioContext, audioBuffer) {
 	return mono;
 }
 
-const albumYear = document.createElement('p');
-albumYear.className = 'albumYear';
+// The line below the title: Artist - Album, year
+const artistLine = document.createElement('p');
+artistLine.className = 'artistLine';
+const artistName = document.createElement('span');
+const albumYear = document.createElement('span'); // Includes the dash, so that fades in with the album
 albumYear.id = 'albumYear';
+artistLine.append(artistName, albumYear);
+
+function setSong(artist, title) {
+	const currentSong = document.getElementById('current-song');
+	currentSong.textContent = title;
+	artistName.textContent = artist;
+	currentSong.appendChild(artistLine);
+}
+
+function setAlbum(title, year) {
+	const text = [title, year].filter(Boolean).join(', ');
+	const album = document.createElement('em');
+	album.textContent = text;
+	albumYear.replaceChildren(...(text ? [' - ', album] : []));
+	return text;
+}
+
 let albumRequest = 0;
 
 // Leaves a gap until the album has been chosen, then fades it in, so it never changes while it's on screen.
@@ -549,7 +569,7 @@ async function showAlbum(song, [artist, title, acrAlbum], acrYear) {
 	const request = ++albumRequest;
 	albumYear.style.transition = 'none';
 	albumYear.style.opacity = 0;
-	albumYear.textContent = '\u00a0'; // A space that keeps the line's height
+	setAlbum();
 	const found = await albumFinder.findAlbum(song.external_ids?.isrc);
 	const album = found || { title: acrAlbum, year: acrYear };
 	const added = sessions.addSong({
@@ -564,23 +584,20 @@ async function showAlbum(song, [artist, title, acrAlbum], acrYear) {
 	if (request !== albumRequest) {
 		return; // Another song has been identified since
 	}
-	albumYear.textContent = [album.title, album.year].filter(Boolean).join(', ');
-	console.log(`Showing: ${albumYear.textContent} (from ${found ? 'MusicBrainz' : 'ACRCloud'})`);
+	const shown = setAlbum(album.title, album.year);
+	console.log(`Showing: ${shown} (from ${found ? 'MusicBrainz' : 'ACRCloud'})`);
 	fadeIn('#albumYear');
 }
 
 // Doesn't look anything up, or add to the listening history
 function showExampleSong() {
-	const currentSong = document.getElementById('current-song');
-	currentSong.textContent = 'Example Artist - Example Song';
-	albumYear.textContent = 'Example Album, 2026';
-	currentSong.appendChild(albumYear);
+	setSong('Example Artist', 'Example Song');
+	setAlbum('Example Album', '2026');
 	fadeIn('#current-song');
 }
 
 function processResponse(response) {
 	var jsonObject = JSON.parse(response);
-	var currentSong = document.getElementById('current-song');
 	var delay;
 	if (jsonObject.status.code === 0 || jsonObject.status.code === acrCloud.NOT_FOUND) {
 		acrCloud.forgetLimitReached(); // Identify song still works by hand, so this is how we know there's some allowance again
@@ -589,8 +606,7 @@ function processResponse(response) {
 		misses = 0;
 		let details = getDetails(jsonObject);
 		var releaseDate = jsonObject.metadata.music[0].release_date.split('-')[0];
-		currentSong.textContent = details[0] + ' - ' + details[1];
-		currentSong.appendChild(albumYear);
+		setSong(details[0], details[1]);
 		showAlbum(jsonObject.metadata.music[0], details, releaseDate);
 		fadeIn('#current-song')
 		delay = jsonObject.metadata.music[0].duration_ms - jsonObject.metadata.music[0].play_offset_ms;

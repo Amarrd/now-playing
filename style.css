@@ -80,9 +80,9 @@ div.currentSong {
     z-index: 1;
 }
 
-.albumYear {
-    font-style: italic;
+.artistLine {
     font-size: 28px;
+    font-style: italic;
 }
 
 .blockingDiv {
