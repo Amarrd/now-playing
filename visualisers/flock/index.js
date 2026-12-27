@@ -162,6 +162,14 @@ class FlockVisualiser extends BaseVisualiser {
         return this.profile.baseColour === 'hue';
     }
 
+    // Otherwise every profile would carry on with the same winds. Not in updateControls, as that also runs for each change to a setting
+    selectProfile(index) {
+        if (index !== this.profileIndex) {
+            this.flock.pickWinds();
+        }
+        super.selectProfile(index);
+    }
+
     updateControls() {
         this.gradientArray = gradientOf(this.profile);
         this.darts.setLights(this.profile.softness / 100, this.profile.evenLight / 100, name => this.profile[LIGHT_KEYS[name]]);

@@ -5,7 +5,7 @@
 // everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
 //
 // The music can change three things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
-// Rises in the bass or volume swerve the whole flock left, then right the next time.
+// Rises in the bass or volume swerve the whole flock left or right.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
 //
 // Birds also pass on a ripple, used for colour: with each swerve, a bird somewhere in the flock lights up, and each bird
@@ -23,6 +23,10 @@ const WIND = 7;
 const HOMING = 6; // How firmly birds turn back towards the wandering point
 const ROAMING_DISTANCE = 35; // How far from the wandering point they go before turning back in earnest
 const WANDER_DISTANCE = 12;
+const WANDER_PACE = [0.15, 0.32]; // The slowest and fastest it goes back and forth along each axis
+const WIND_WIDTH = [40, 80]; // How far apart the narrowest and widest winds repeat. The flock is about this wide
+const WIND_PACE = [0.4, 0.6]; // How quickly they shift
+const WIND_SLANT = Math.PI / 6; // The most the direction each one changes in differs from straight along an axis
 const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't jump ahead
 // With Stir with volume at 100: what speed and wind are multiplied by in the quietest music, and the fullest
 const SPEED_RANGE = [0.6, 2];
@@ -42,6 +46,10 @@ const RIPPLE_JITTER = 0.6; // How much birds differ in how quickly they pass the
 const RIPPLE_START = 1; // Birds this close to the first one, compared with how far they can see, light up with it
 const RIPPLE_BODY = 1.2; // The main body of the flock, compared with the typical distance from the centre
 
+function randomBetween([least, most]) {
+    return least + Math.random() * (most - least);
+}
+
 // From -1 to 1, always the same for each bird, and averages out over the flock. Multiples of some fractions, such as the golden
 // ratio, are spread evenly. A different step gives values that don't go together with the first ones
 function varied(bird, step) {
@@ -57,7 +65,7 @@ class Flock {
     constructor() {
         this.count = 0;
         this.sizeVariation = 0;
-        this.time = Math.random() * 1000; // So it doesn't start the same way each time
+        this.pickWinds();
         this.centre = [0, 0, 0];
         this.spread = 10; // Typical distance from the centre
         this.positions = this.velocities = this.pushes = new Float32Array(0);
@@ -67,11 +75,31 @@ class Flock {
         this.swelling = false;
         this.sinceTurn = Infinity; // Seconds since the last turn started
         this.side = 1; // Which way the flock last turned: 1 or -1
+        this.leaning = false; // Whether the last turn still has to be evened out by one the other way
         this.turnSize = 1; // How big the last turn was, compared with the usual
         this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
         this.clock = 0; // Seconds, for the ripple
         this.rippleDue = false;
+    }
+
+    // New winds, and a new path for the wandering point, so the flock doesn't fly the same way each time. The birds stay where
+    // they are, and change course from there
+    pickWinds() {
+        this.time = 0;
+        // One wind along each axis. Its strength rises and falls across the sky in some direction at right angles to it, which
+        // makes birds circle and fold. Along its own direction, it would squash them together instead. Mostly x changes with y, y
+        // with z and z with x, or all the other way round. Any other mix can leave a strong wind blowing the flock all one way
+        const loop = Math.random() < 0.5 ? 0 : Math.PI / 2;
+        this.winds = [0, 1, 2].map(axis => {
+            const angle = loop + randomBetween([-WIND_SLANT, WIND_SLANT]) + (Math.random() < 0.5 ? Math.PI : 0);
+            const tightness = 2 * Math.PI / randomBetween(WIND_WIDTH);
+            const across = [0, 0, 0];
+            across[(axis + 1) % 3] = Math.cos(angle) * tightness;
+            across[(axis + 2) % 3] = Math.sin(angle) * tightness;
+            return { across, pace: randomBetween(WIND_PACE), start: Math.random() * 2 * Math.PI };
+        });
+        this.wander = [0, 1, 2].map(() => ({ pace: randomBetween(WANDER_PACE), start: Math.random() * 2 * Math.PI }));
     }
 
     // Each array holds x, y, z for the first bird, then the second, and so on. Much faster than an object for each bird
@@ -144,7 +172,9 @@ class Flock {
             this.swelling = true;
             if (this.sinceTurn >= turnSeconds) {
                 this.sinceTurn = 0;
-                this.side = -this.side; // The other way to the last, or the flock would keep leaning to one side
+                // Either way, then the other way to even it out, or the flock would keep leaning to one side
+                this.side = this.leaning || Math.random() < 0.5 ? -this.side : this.side;
+                this.leaning = !this.leaning;
                 this.turnSize = 1 + (Math.random() * 2 - 1) * MOST_TURN_VARIATION * variation;
                 this.rippleDue = true; // A ripple goes with each turn
             }
@@ -254,9 +284,14 @@ class Flock {
         const edge = this.spread * EDGE;
 
         const { positions, velocities, pushes, time } = this;
-        const targetX = WANDER_DISTANCE * Math.sin(time * 0.23);
-        const targetY = WANDER_DISTANCE * 0.5 * Math.sin(time * 0.31 + 1);
-        const targetZ = WANDER_DISTANCE * Math.sin(time * 0.17 + 2);
+        const [wanderX, wanderY, wanderZ] = this.wander.map(({ pace, start }) => WANDER_DISTANCE * Math.sin(time * pace + start));
+        const targetX = wanderX, targetY = wanderY * 0.5, targetZ = wanderZ;
+        // Taken out of their arrays here, as this is much faster than doing it for every bird
+        const [windX, windY, windZ] = this.winds;
+        const shiftX = time * windX.pace + windX.start, shiftY = time * windY.pace + windY.start, shiftZ = time * windZ.pace + windZ.start;
+        const [, xAcrossY, xAcrossZ] = windX.across;
+        const [yAcrossX, , yAcrossZ] = windY.across;
+        const [zAcrossX, zAcrossY] = windZ.across;
 
         for (let bird = 0; bird < this.count; bird++) {
             const i = bird * 3;
@@ -317,9 +352,9 @@ class Flock {
             const crowd = PERSONAL_SPACE * 27 / n;
 
             // Slow winds, different in each part of the sky
-            let pushX = wind * Math.sin(y * 0.11 + time * 0.5);
-            let pushY = wind * 0.7 * Math.sin(z * 0.13 + time * 0.4);
-            let pushZ = wind * Math.sin(x * 0.11 + time * 0.6);
+            let pushX = wind * Math.sin(y * xAcrossY + z * xAcrossZ + shiftX);
+            let pushY = wind * 0.7 * Math.sin(x * yAcrossX + z * yAcrossZ + shiftY);
+            let pushZ = wind * Math.sin(x * zAcrossX + y * zAcrossY + shiftZ);
             // Turns back harder the further it has strayed. A steady pull would squash the flock into a ball
             const homeX = targetX - x, homeY = (targetY - y) * 1.5, homeZ = targetZ - z;
             const strayed = Math.hypot(homeX, homeY, homeZ) || 1;
