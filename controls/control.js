@@ -8,7 +8,8 @@ class Control {
         this.element = document.createElement('div');
         this.element.className = `control control-${setting.type}`;
         if (setting.label) {
-            this.add(this.element, 'span', 'control-label').textContent = setting.label;
+            this.label = this.add(this.element, 'span', 'control-label');
+            this.label.textContent = setting.label;
         }
     }
 
@@ -27,6 +28,18 @@ class Control {
         button.textContent = text;
         button.addEventListener('click', onClick);
         return button;
+    }
+
+    // Adds the small dot after the label, which can be pressed while it's hollow. The panel shows and hides it
+    addMark(onReset) {
+        if (!this.label) {
+            return;
+        }
+        const mark = this.addButton(this.label, 'control-mark', '', event => {
+            event.stopPropagation(); // Pressing some rows changes them
+            onReset();
+        });
+        mark.title = 'Back to the saved value';
     }
 
     // Show a value, without calling onChange

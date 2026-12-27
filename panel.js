@@ -4,7 +4,8 @@ const DEFAULT_TAB = 'Settings';
 
 // Builds controls from lists of settings. It doesn't know what the settings are for or where they're kept:
 // each list comes as a source, { settings, get(key), set(key, value) }.
-// A source can also have marked(key), for whether to show a small dot next to the setting.
+// A source can also have marked(key), for a small dot next to the setting: 'solid', 'hollow' or null,
+// and reset(key), for pressing a hollow one.
 //
 // Every setting has a key and a type (see controls/index.js), and usually a label and a tab.
 // visible() is optional, and hides the control when it returns false.
@@ -53,6 +54,12 @@ class Panel {
                 source.set(setting.key, value);
                 this.refresh(); // A change can show or hide other controls
             });
+            if (source.marked) {
+                control.addMark(() => {
+                    source.reset(setting.key);
+                    this.refresh();
+                });
+            }
             const row = { control, source, setting, area, tab: area === 'tabs' ? setting.tab || DEFAULT_TAB : null };
             control.element.addEventListener('pointerdown', () => this.focus(row));
             control.element.addEventListener('click', () => this.refresh()); // After the control's own, as actions can change other rows
@@ -73,7 +80,9 @@ class Panel {
             row.control.element.hidden = !this.isVisible(row);
             if (row.setting.key) {
                 row.control.setValue(row.source.get(row.setting.key));
-                row.control.element.classList.toggle('marked', Boolean(row.source.marked?.(row.setting.key)));
+                const mark = row.source.marked?.(row.setting.key);
+                row.control.element.classList.toggle('marked', Boolean(mark));
+                row.control.element.classList.toggle('hollow', mark === 'hollow');
             }
         });
         this.tabButtons.forEach(button => button.classList.toggle('selected', button.textContent === this.tab));
@@ -129,6 +138,16 @@ class Panel {
     activate() {
         this.focused?.control.activate();
         this.refresh();
+    }
+
+    // Returns false if the highlighted one can't be reset
+    resetFocused() {
+        if (!this.focused?.source.reset || !this.focused.setting.key) {
+            return false;
+        }
+        this.focused.source.reset(this.focused.setting.key);
+        this.refresh();
+        return true;
     }
 
     nextTab(direction) {

@@ -8,6 +8,8 @@ The profile changes every minute, except while the controls are open. Turn on Sh
 
 An Xbox controller works too. Press one of its buttons with the page open for the browser to find it. The mouse cursor is hidden while you use it, or after a few seconds without moving the mouse. The buttons are listed below, and in the app under Controller buttons in the General tab.
 
+In Flock, the right stick and triggers, or the keys below, move the camera while the controls are closed. A reset icon shows in the corner until you click the right stick, press 0 or click the icon to go back. This is never saved in the profile. It stays through profile changes, but not when switching visualiser.
+
 | Key | Controller | Panel closed | Panel open |
 |---|---|---|---|
 | M | Menu | Open | Close (so does Escape or B) |
@@ -15,11 +17,13 @@ An Xbox controller works too. Press one of its buttons with the page open for th
 | Up / Down | D-pad or left stick | Switch profile | Move the highlight |
 | [ / ] | LB / RB | | Switch tab |
 | Enter | A | Lock or unlock the profile | Press the highlighted control |
-| | LT / RT | | Switch profile |
-| S | X | Show or hide song details | Same |
+| - / + | LT / RT | Zoom out or in (Flock) | Switch profile |
+| Shift + arrows | Right stick | Rotate the camera (Flock) | |
+| S | | Show or hide song details | Same |
+| | X | Show or hide song details | Put the highlighted setting back to its saved value |
 | H | Click the left stick (controls closed) | Show or hide the listening history | Switch to it |
 | | Y | Identify the song | Same |
-| | Click the right stick | | Save the profile |
+| 0 | Click the right stick | Reset the camera (Flock) | Save the profile |
 | Ctrl+Z or Cmd+Z | Click the left stick | | Undo the last change to this profile, including a reset, or bring back one just deleted |
 | F | View | Fullscreen on or off | Same |
 | Shift+S | | Download the profiles as a file | Same |
@@ -49,9 +53,9 @@ Profiles can be shared through a private GitHub repo, `now-playing-data`, set at
 1. On GitHub, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to only that repo, and Contents set to Read and write. Use one for each device, so each can be revoked separately.
 2. In the app, choose Share profiles between devices in the General tab, and paste it in. It's kept in that browser's local storage.
 
-Save still only saves on the device. Send, next to it, commits every saved profile that hasn't been sent, for all the visualisers. Other devices fetch them when the page loads, or when they send.
+Save still only saves on the device. Push, next to it, commits every saved profile that hasn't been pushed, for all the visualisers. Other devices fetch them when the page loads, or when they push.
 
-Fetching never replaces a profile with changes that haven't been sent. Profiles saved here but not sent have a small dot in the controls, and so does each setting that differs from the shared profile, saved or not. If another device has sent a different version too, Send says which: press it again to replace theirs, or Reset to use it. Copies and deletes are sent too. If a profile was deleted here but changed on another device, it comes back. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been sent. To bring back a default after that, or one that was deleted, remove its entry from the visualiser's file in the data repo. Deleted profiles are `null` there.
+Fetching never replaces a profile with changes that haven't been pushed. Small dots in the controls mark the profiles and settings that differ from the shared ones: hollow for changes that haven't been saved, solid for those saved but not pushed. Press a setting's hollow dot to put just that setting back to its saved value. If another device has pushed a different version too, Push says which: press it again to replace theirs, or Reset to use it. Copies and deletes are pushed too. If a profile was deleted here but changed on another device, it comes back. Reset goes back to the shared version, or to `defaultProfiles.json` if the profile has never been pushed. To bring back a default after that, or one that was deleted, remove its entry from the visualiser's file in the data repo. Deleted profiles are `null` there.
 
 Without a token, or offline, the app works as before. `profileStorage.js` explains how the versions are layered.
 
@@ -130,6 +134,7 @@ Things to know:
 - For the sound, `this.microphone` has `getVolume()`, `getSamples()` (the level of each slice of sound, low to high), `bass.level` (0 to 1), `fullness.level` (0 to 1: how loud the music is compared with its recent loudest, over a second or so) and `signals` (see Sound lab below).
 - Optional methods: `updateControls()` runs when a setting or profile changes, for anything worth working out once and not every frame. `resize()` runs when the window changes size; call `super.resize()` first.
 - For 3D, add `static is3d = true`. The canvas is then left for you to set up, and there's no `this.ctx`. `visualisers/flock` does this with Three.js, which has to be loaded with `import`, so it's kept in its own `.mjs` file.
+- For a camera the controller can move, set `this.view` to a `CameraView` (`visualisers/cameraView.js`), and use its `turn`, `tilt` and `distance` when drawing.
 - `settings` is read before your constructor's own fields are set, so don't use them in it, except inside an action's `run`.
 
 ## Building

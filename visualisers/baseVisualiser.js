@@ -34,6 +34,7 @@ class BaseVisualiser {
 
         this.microphone = new Microphone.Microphone(audioPromise);
         this.active = true;
+        this.view = null; // 3D visualisers can set this to a CameraView, for the controller to move
         this.frameMs = 0; // How long our code took on the last frame, for the performance bar. Leaves out the graphics card
 
         // Kept so teardown can remove the same function it added
@@ -93,10 +94,15 @@ class BaseVisualiser {
 
     // What the panel needs to show and change the current profile. A setting that isn't simply a value in the profile can
     // have its own get() and set(value), which then has to remember the change for undo (see gradientSettings.js). It can also
-    // have a profileKey, the value in the profile to compare with the shared one
+    // have a profileKey, the value in the profile to compare with the saved and shared ones, or partOf, the key of the setting to
+    // reset in place of this one
     get settingsSource() {
         const settings = this.settings;
         const find = key => settings.find(setting => setting.key === key);
+        const profileKeyOf = key => {
+            const { get, profileKey = get ? null : key } = find(key);
+            return profileKey;
+        };
         return {
             settings,
             get: key => find(key).get ? find(key).get() : this.profile[key],
@@ -109,10 +115,20 @@ class BaseVisualiser {
                 this.profile[key] = value;
                 this.showProfile();
             },
-            differsFromShared: key => {
-                const { get, profileKey = get ? null : key } = find(key);
-                return profileKey !== null && this.profileList.differsFromShared(profileKey);
+            // Puts a setting back to how it was last saved. Returns whether there was anything to put back
+            reset: key => {
+                const setting = find(find(key).partOf ?? key);
+                const profileKey = profileKeyOf(setting.key);
+                if (profileKey === null || !this.profileList.isUnsaved(profileKey)) {
+                    return false;
+                }
+                this.rememberForUndo(`${setting.label} reset`); // Not the setting's key, or it could be undone as one with the last change
+                this.profileList.putBack(profileKey);
+                this.showProfile();
+                return true;
             },
+            isUnsaved: key => profileKeyOf(key) !== null && this.profileList.isUnsaved(profileKeyOf(key)),
+            differsFromShared: key => profileKeyOf(key) !== null && this.profileList.differsFromShared(profileKeyOf(key)),
         };
     }
 

@@ -1,10 +1,10 @@
 // Where profiles are kept in this browser. Each one is made of up to three layers, and the last one that has it wins:
 //   1. defaultProfiles.json, which comes with the app
 //   2. shared: a copy of what was last fetched from the data repo (see profileSync.js)
-//   3. saved: saved in this browser, and not sent yet
+//   3. saved: saved in this browser, and not pushed yet
 //
 // Next to each saved profile is its base: the shared one it was made from. If the shared one is no longer the same,
-// another device has sent a change since. Everything here is JSON text, so profiles can be compared with ===.
+// another device has pushed a change since. Everything here is JSON text, so profiles can be compared with ===.
 //
 // Profiles are known by id. Those in defaultProfiles.json are 1, 2, 3 and so on, and copies get the time they were made.
 // Deleting one stores null in its place, or its default would come back and other devices wouldn't know it had gone.
@@ -50,7 +50,7 @@ function setBase(name, id, base) {
 }
 
 function save(name, id, profile) {
-	// Saving again before sending is still based on the same shared one
+	// Saving again before pushing is still based on the same shared one
 	if (getSaved(name, id) === null) {
 		const key = baseKey(name, id);
 		// Not ??, as an older base of null means there wasn't a shared one then
@@ -74,7 +74,7 @@ function keepBase(name, id) {
 	}
 }
 
-// Only a profile that would otherwise still be there needs the null, not a copy that was never sent
+// Only a profile that would otherwise still be there needs the null, not a copy that was never pushed
 function markDeleted(name, id, defaultCount) {
 	if (id <= defaultCount || getShared(name, id) !== null) {
 		save(name, id, DELETED);
@@ -93,7 +93,7 @@ function profileIds(name, defaultCount) {
 	return ids.length > 0 ? ids : [1];
 }
 
-// The ids of the profiles waiting to be sent, including deleted ones
+// The ids of the profiles waiting to be pushed, including deleted ones
 function savedIds(name) {
 	const prefix = savedKey(name, '');
 	return Object.keys(localStorage)

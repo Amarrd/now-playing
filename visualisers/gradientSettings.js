@@ -103,7 +103,8 @@ function gradientSettings(visualiser, visible = () => true) {
     }
 
     const percent = value => `${value}%`;
-    const row = setting => ({ tab: 'Colour', visible: () => open && visible(), ...setting });
+    // They all change the same colours, so resetting any of them resets the whole gradient
+    const row = setting => ({ tab: 'Colour', partOf: 'gradient', visible: () => open && visible(), ...setting });
     return [
         row({
             key: 'gradient', label: 'Gradient', type: 'gradient', profileKey: 'gradientColours', visible, run: () => { open = !open; },

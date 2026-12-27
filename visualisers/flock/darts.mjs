@@ -9,6 +9,7 @@ import {
 import { SHAPES } from './shapes.mjs';
 import { varied } from './simulation.js';
 
+export const CAMERA_TILT = Math.atan(0.12); // How far above the flock the camera usually is, in radians: 0.12 up for every 1 along
 const FULL_BEAT = Math.PI * 2;
 const BANKING_SECONDS = 0.25; // How long birds take to roll into a turn
 
@@ -217,11 +218,13 @@ export class Darts {
         this.birds.geometry.attributes.beat.needsUpdate = true;
     }
 
-    // angle: how far round the flock the camera is. fade: how much birds fade into the background further away, 0 to 1
-    render([x, y, z], distance, angle, fade) {
-        this.camera.position.set(x + Math.sin(angle) * distance, y + distance * 0.12, z + Math.cos(angle) * distance);
+    // angle: how far round the flock the camera is. tilt: how far above it. Both in radians. fade: how much birds fade into the background further away, 0 to 1
+    render([x, y, z], distance, angle, tilt, fade) {
+        const dx = Math.sin(angle) * Math.cos(tilt), dy = Math.sin(tilt), dz = Math.cos(angle) * Math.cos(tilt);
+        const away = distance / Math.cos(CAMERA_TILT); // distance is measured along the ground
+        this.camera.position.set(x + dx * away, y + dy * away, z + dz * away);
         this.camera.lookAt(x, y, z);
-        this.lights.front.position.set(Math.sin(angle), 0.12, Math.cos(angle));
+        this.lights.front.position.set(dx, dy, dz);
         this.lights.right.position.set(Math.cos(angle), 0, -Math.sin(angle));
         this.lights.left.position.set(-Math.cos(angle), 0, Math.sin(angle));
         this.scene.fog.near = distance * 0.8;

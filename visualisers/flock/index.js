@@ -2,10 +2,11 @@ const BaseVisualiser = require('../baseVisualiser');
 const Gradient = require('javascript-color-gradient');
 const iro = require('@jaames/iro');
 const gradientSettings = require('../gradientSettings');
+const CameraView = require('../cameraView');
 const utils = require('../../utils');
 const { Flock, EDGE, WIND, HOMING, ROAMING_DISTANCE, TURN_SECONDS } = require('./simulation');
 const Swell = require('./swell');
-const { Darts, toRgb, toHsl, hslToRgb } = require('./darts.mjs');
+const { Darts, CAMERA_TILT, toRgb, toHsl, hslToRgb } = require('./darts.mjs');
 
 const FOLLOW_SECONDS = 0.6; // The camera lags behind the flock, so you can see it move
 const GRADIENT_STEPS = 500;
@@ -41,6 +42,7 @@ class FlockVisualiser extends BaseVisualiser {
         this.darts.resize(window.innerWidth, window.innerHeight);
         this.lookingAt = [0, 0, 0];
         this.cameraAngle = 0;
+        this.view = new CameraView(CAMERA_TILT, () => this.profile.distance);
         this.start();
     }
 
@@ -201,7 +203,9 @@ class FlockVisualiser extends BaseVisualiser {
         const catchUp = 1 - Math.exp(-elapsed / FOLLOW_SECONDS);
         this.lookingAt = this.lookingAt.map((value, axis) => value + (flock.centre[axis] - value) * catchUp);
         this.cameraAngle += profile.orbit * 0.02 * elapsed;
-        this.darts.render(this.lookingAt, profile.distance, this.cameraAngle, profile.distanceFade / 100);
+        const { view } = this;
+        view.update(elapsed);
+        this.darts.render(this.lookingAt, view.distance, this.cameraAngle + view.turn, CAMERA_TILT + view.tilt, profile.distanceFade / 100);
     }
 
     // Its resting colour, with the hue and lightness shifted as the ripple reaches it and easing back over the fade time.

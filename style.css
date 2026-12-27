@@ -40,7 +40,7 @@ canvas {
 }
 
 /* The brightness setting. Leaves out the panel and messages, so they can still be read */
-#myCanvas, #current-song, #snackbarTop, #mic-icon {
+#myCanvas, #current-song, #snackbarTop, #mic-icon, #reset-view {
     filter: var(--dimmer, none);
 }
 
@@ -138,6 +138,41 @@ body {
     left: calc(50% - 15px);
 }
 
+
+/* Shown while the camera has been moved. Next to it is the button to reset it: RS, for clicking the right stick, or 0 on a keyboard */
+#reset-view {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    right: 2%;
+    bottom: 4%;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 16px;
+    background-color: rgba(0, 0, 0, 0.5);
+    color: var(--text);
+    font-family: 'Roboto', sans-serif;
+    font-size: 18px;
+    text-transform: none;
+    cursor: pointer;
+    z-index: 1;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s, visibility 0.2s;
+}
+
+#reset-view.show {
+    opacity: 0.7;
+    visibility: visible;
+}
+
+#reset-view span {
+    font-size: 13px;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+}
 
 #snackbar {
     visibility: hidden;
@@ -586,16 +621,34 @@ body {
     flex: 1;
 }
 
-/* A setting that isn't the same as in the shared profile */
-.control.marked .control-label::after {
-    content: '';
+/* A setting that isn't the same as in the shared profile. Hollow if it hasn't been saved */
+.panel .control-mark {
+    display: none;
+    /* Bigger than the dot, so it's easier to press */
+    padding: 10px;
+    margin: -10px 0;
+    border: none;
+    background: none;
+    vertical-align: middle;
+    pointer-events: none;
+}
+
+.panel .control.marked .control-mark {
     display: inline-block;
+}
+
+.panel .control.hollow .control-mark {
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.control-mark::after {
+    content: '';
+    display: block;
     width: 10px;
     height: 10px;
-    margin-left: 10px;
     border-radius: 50%;
     background-color: var(--text);
-    vertical-align: middle;
 }
 
 .control-value {
@@ -839,7 +892,7 @@ body {
     background-color: hsl(var(--hue), 80%, 40%);
 }
 
-/* A profile saved here that isn't the same as the shared one */
+/* A profile that isn't the same as the shared one. Hollow if it has unsaved changes */
 .panel .dots-dot.marked {
     position: relative;
 }
@@ -853,6 +906,13 @@ body {
     height: 10px;
     border-radius: 50%;
     background-color: var(--text);
+}
+
+.control.hollow .control-mark::after,
+.dots-dot.marked.hollow::after {
+    box-sizing: border-box;
+    border: 2px solid var(--text);
+    background-color: transparent;
 }
 
 .panel .buttons-button {

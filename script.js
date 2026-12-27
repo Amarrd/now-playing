@@ -69,13 +69,32 @@ function showControls() {
 	});
 }
 
-// Marks those that differ from the shared profile. Only on a device that shares them
-function profileSettings() {
-	const source = currentVisualiser.settingsSource;
-	return { ...source, marked: key => profileSync.isConnected() && source.differsFromShared(key) };
+// The small dot next to a profile or setting: hollow if it needs saving, solid if it's saved but needs pushing.
+// Hollow if both, as saving comes first. Only on a device that shares profiles
+function markFor(isUnsaved, isUnpushed) {
+	if (!profileSync.isConnected()) {
+		return null;
+	}
+	if (isUnsaved) {
+		return 'hollow';
+	}
+	return isUnpushed ? 'solid' : null;
 }
 
-// The number of profiles, and the buttons for sending them, are fixed when the controls are built
+function profileSettings() {
+	const source = currentVisualiser.settingsSource;
+	return {
+		...source,
+		marked: key => markFor(source.isUnsaved(key), source.differsFromShared(key)),
+		reset: key => {
+			const { label, partOf } = source.settings.find(setting => setting.key === key);
+			const name = partOf ? source.settings.find(setting => setting.key === partOf).label : label;
+			utils.showToast(source.reset(key) ? `${name} back to the saved value` : `${name} has no unsaved changes`);
+		},
+	};
+}
+
+// The number of profiles, and the buttons for pushing them, are fixed when the controls are built
 function controlsKey() {
 	return JSON.stringify([currentVisualiser.profileList.ids, profileSync.isConnected()]);
 }
@@ -106,7 +125,7 @@ function profilePicker(visualiser) {
 			{
 				key: 'profile', type: 'dots', label: 'Profile', count: visualiser.profiles.length,
 				hue: index => visualiser.getProfileHue(index),
-				marked: index => profileSync.isUnsent(visualiser.name, visualiser.profileList.ids[index]),
+				marked: index => markFor(visualiser.profileList.hasUnsaved(index), profileSync.isUnpushed(visualiser.name, visualiser.profileList.ids[index])),
 			},
 			{
 				key: 'profileActions', type: 'buttons', startOn: 1, // Save, so a stray press doesn't reset
@@ -114,7 +133,7 @@ function profilePicker(visualiser) {
 					{ label: 'Reset', run: resetProfile },
 					{ label: 'Save', run: saveProfile },
 					// Left out for anyone just visiting the site
-					...(profileSync.isConnected() ? [{ label: 'Send', run: () => syncProfiles(profileSync.sendProfiles) }] : []),
+					...(profileSync.isConnected() ? [{ label: 'Push', run: () => syncProfiles(profileSync.pushProfiles) }] : []),
 				],
 			},
 			{
@@ -213,7 +232,7 @@ function connectToGitHub() {
 	});
 }
 
-// Fetches or sends, then shows the current profile again in case it was replaced
+// Fetches or pushes, then shows the current profile again in case it was replaced
 async function syncProfiles(sync) {
 	await sync();
 	showCurrentProfile();
@@ -313,7 +332,7 @@ function saveProfile() {
 	const { profileList } = currentVisualiser;
 	profileList.save();
 	console.log(`Saved profile ${profileList.number}`, profileList.current);
-	panel.refresh(); // Marks it as not sent
+	panel.refresh(); // Marks it as not pushed
 	utils.showToast(`Profile ${profileList.number} saved`);
 }
 
@@ -323,6 +342,13 @@ function resetProfile() {
 	profileList.reset();
 	showCurrentProfile();
 	utils.showToast(`Profile ${number} reset`);
+}
+
+// Just the highlighted setting
+function resetSetting() {
+	if (!panel.resetFocused()) {
+		utils.showToast('Highlight a setting to reset it');
+	}
 }
 
 function copyProfile() {
@@ -644,11 +670,12 @@ function saveToFile(toDownload, name, extension) {
 const keyActions = {
 	ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 	Enter: 'select', Escape: 'back', '[': 'previous', ']': 'next', m: 'menu', M: 'menu', h: 'history', H: 'history', f: 'fullscreen', F: 'fullscreen',
+	0: 'resetView',
 };
 const buttonActions = {
 	up: 'up', down: 'down', left: 'left', right: 'right',
 	a: 'select', b: 'back', leftBumper: 'previous', rightBumper: 'next', menu: 'menu',
-	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', leftStickClick: 'leftStick', rightStickClick: 'save',
+	leftTrigger: 'previousProfile', rightTrigger: 'nextProfile', x: 'songDetails', y: 'identify', view: 'fullscreen', leftStickClick: 'leftStick', rightStickClick: 'rightStick',
 };
 
 // Only one of the panels is open at a time, so it's always clear which one the buttons control
@@ -695,12 +722,19 @@ const whenClosed = {
 	...always,
 	left: { does: 'Switch visualiser', run: () => nextVisualiser(-1) },
 	right: { does: 'Switch visualiser', run: () => nextVisualiser(1) },
-	// Like changing channel. The bumpers and triggers are left free for performance controls
+	// Like changing channel. The bumpers are left free for performance controls
 	up: { does: 'Switch profile', run: () => nextProfile(1) },
 	down: { does: 'Switch profile', run: () => nextProfile(-1) },
 	select: { does: 'Lock or unlock the profile', run: toggleProfileLock },
 	leftStick: always.history, // It opens on the left
+	rightStick: { does: 'Reset the camera (Flock)', run: resetView },
+	resetView: { run: resetView },
 };
+// The right stick and triggers don't have actions, as they move the camera gradually (see moveView)
+const movementsWhenClosed = [
+	{ button: 'Right stick', does: 'Rotate the camera (Flock)' },
+	{ button: 'LT / RT', does: 'Zoom out or in (Flock)' },
+];
 const undoAction = { does: 'Undo the last change', run: undo };
 const whenOpen = {
 	...always,
@@ -714,7 +748,8 @@ const whenOpen = {
 	next: { does: 'Switch tab', run: () => panel.nextTab(1) },
 	previousProfile: { does: 'Switch profile', run: () => nextProfile(-1) },
 	nextProfile: { does: 'Switch profile', run: () => nextProfile(1) },
-	save: { does: 'Save the profile', run: saveProfile },
+	rightStick: { does: 'Save the profile', run: saveProfile },
+	songDetails: { does: 'Reset the highlighted setting', run: resetSetting }, // X. Song details can be shown with the menu closed
 	undo: undoAction,
 	leftStick: undoAction,
 };
@@ -757,6 +792,54 @@ function dialogOpen() {
 	return document.querySelector('#blockingDiv') !== null;
 }
 
+function anythingOpen() {
+	return panel.isOpen || controllerPanel.isOpen || historyPanel.isOpen || dialogOpen();
+}
+
+// Which way each key moves the camera while it's held, like the right stick and triggers. The arrows need Shift
+const viewKeys = {
+	ArrowUp: { y: 1 }, ArrowDown: { y: -1 }, ArrowLeft: { x: -1 }, ArrowRight: { x: 1 },
+	'+': { zoom: 1 }, '=': { zoom: 1 }, '-': { zoom: -1 }, _: { zoom: -1 },
+};
+// The movement for each one held. By event.code, the physical key, as event.key changes if Shift is let go first
+const heldViewKeys = new Map();
+
+function keyMovement() {
+	const total = { x: 0, y: 0, zoom: 0 };
+	heldViewKeys.forEach(({ x = 0, y = 0, zoom = 0 }) => {
+		total.x += x;
+		total.y += y;
+		total.zoom += zoom;
+	});
+	const pushed = Math.max(Math.hypot(total.x, total.y), 1); // Or diagonals would be faster
+	return { x: total.x / pushed, y: total.y / pushed, zoom: Math.sign(total.zoom) };
+}
+
+function isMoving({ x, y, zoom }) {
+	return x !== 0 || y !== 0 || zoom !== 0;
+}
+
+// Runs every frame, with how far the controller's right stick and triggers are pushed. Moves the camera, for visualisers that
+// have one, and shows the reset icon while it's been moved
+function moveView(controllerMovement, seconds) {
+	const { view } = currentVisualiser;
+	const usingController = isMoving(controllerMovement);
+	const movement = usingController ? controllerMovement : keyMovement();
+	if (isMoving(movement)) {
+		// How to reset it with whichever is being used
+		document.querySelector('#reset-view span').textContent = usingController ? 'RS' : '0';
+	}
+	const available = view !== null && !anythingOpen();
+	if (available) {
+		view.move(movement, seconds);
+	}
+	document.querySelector('#reset-view').classList.toggle('show', available && view.moved);
+}
+
+function resetView() {
+	currentVisualiser.view?.reset();
+}
+
 // Returns whether the action does anything at the moment
 function perform(name, isRepeat) {
 	const action = (updates.isShowing() && whenUpdateReady[name])
@@ -795,6 +878,15 @@ function keyPressed(event) {
 		return;
 	}
 	if (typing || event.ctrlKey || event.metaKey || event.altKey) {
+		heldViewKeys.clear(); // Macs don't say when a key is let go while Cmd is down
+		return;
+	}
+	const viewKey = viewKeys[event.key];
+	const isArrow = event.key.startsWith('Arrow');
+	// Shift makes no difference to the arrows when there's no camera to move
+	if (viewKey && (!isArrow || (event.shiftKey && currentVisualiser.view !== null && !anythingOpen()))) {
+		event.preventDefault();
+		heldViewKeys.set(event.code, viewKey);
 		return;
 	}
 	if (perform(keyActions[event.key], event.repeat)) {
@@ -803,6 +895,10 @@ function keyPressed(event) {
 }
 
 function keyReleased(event) {
+	heldViewKeys.delete(event.code);
+	if (event.key === 'Shift') {
+		['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].forEach(code => heldViewKeys.delete(code));
+	}
 	if (event.target.matches('input') || dialogOpen()) {
 		return;
 	}
@@ -853,6 +949,7 @@ window.addEventListener('load', () => {
 	controllerPanel = new ControllerPanel(document.querySelector('#controller'), {
 		buttonActions,
 		tabs: { 'Menu closed': whenClosed, 'Menu open': whenOpen, 'History open': whenHistoryOpen },
+		movements: { 'Menu closed': movementsWhenClosed },
 		onBack: closeControllerPanel,
 	});
 	// Each visualiser brings its own canvas, so this can't be added to the canvas itself
@@ -869,10 +966,8 @@ window.addEventListener('load', () => {
 	});
 	document.addEventListener('keydown', keyPressed);
 	document.addEventListener('keyup', keyReleased);
-	gamepad.start((button, isRepeat) => {
-		showCursor(false);
-		perform(buttonActions[button], isRepeat);
-	});
+	window.addEventListener('blur', () => heldViewKeys.clear()); // Nor when another window is in front
+	document.querySelector('#reset-view').addEventListener('click', resetView);
 	document.addEventListener('mousemove', event => {
 		// Browsers also send this when the page changes under a still mouse
 		if (event.movementX !== 0 || event.movementY !== 0) {
@@ -889,6 +984,11 @@ window.addEventListener('load', () => {
 	applyBrightness();
 	applyMiniMenu();
 	startVisualiser();
+	// After the first visualiser, as it moves that one's camera
+	gamepad.start((button, isRepeat) => {
+		showCursor(false);
+		perform(buttonActions[button], isRepeat);
+	}, moveView);
 	if (urlOptions.has('song')) {
 		showExampleSong();
 	}

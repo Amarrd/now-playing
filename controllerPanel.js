@@ -6,12 +6,14 @@ const gamepad = require('./gamepad');
 // Opened from the General tab, and takes the place of the controls until it's closed
 class ControllerPanel extends Panel {
 	// buttonActions: the action name for each button. tabs: the actions for each tab, { does, run } by action name.
+	// movements: for some of the tabs, a list of { button, does } for the sticks and triggers that move something gradually.
 	// onBack is called by the Back button
-	constructor(element, { buttonActions, tabs, onBack }) {
+	constructor(element, { buttonActions, tabs, movements, onBack }) {
 		super(element);
-		const settings = Object.entries(tabs).flatMap(([tab, actions]) =>
-			[...describeButtons(buttonActions, actions)].map(([does, buttons]) =>
-				({ key: `${tab} ${does}`, type: 'mapping', tab, button: buttons.join(' / '), does })));
+		const settings = Object.entries(tabs).flatMap(([tab, actions]) => [
+			...[...describeButtons(buttonActions, actions)].map(([does, buttons]) => ({ button: buttons.join(' / '), does })),
+			...(movements[tab] || []),
+		].map(({ button, does }) => ({ key: `${tab} ${does}`, type: 'mapping', tab, button, does })));
 		this.show({
 			header: { settings: [] },
 			tabs: [{ settings, get: () => null }],

@@ -5,13 +5,13 @@ const visualisers = require('./visualisers');
 const utils = require('./utils');
 
 // Shares profiles between devices, through the data repo. Each visualiser has a file there, with only the profiles that
-// have been sent: any others still come from its defaultProfiles.json.
+// have been pushed: any others still come from its defaultProfiles.json.
 //
-// Fetching never replaces a profile that's been saved here but not sent, or that has unsaved changes.
+// Fetching never replaces a profile that's been saved here but not pushed, or that has unsaved changes.
 const LONG_TOAST_MS = 7000;
 
-let busy = false; // One fetch or send at a time
-let agreedTo = null; // The conflicts last warned about. Sending again with the same ones replaces them
+let busy = false; // One fetch or push at a time
+let agreedTo = null; // The conflicts last warned about. Pushing again with the same ones replaces them
 
 const names = visualisers.map(visualiser => visualiser.title);
 const pathFor = name => `profiles/${name.toLowerCase().replaceAll(' ', '-')}.json`; // e.g. profiles/flow-field.json
@@ -26,7 +26,7 @@ async function fetchShared() {
 	BaseVisualiser.changeSharedProfiles(() => {
 		names.forEach((name, index) => {
 			storage.setShared(name, files[index].content || {});
-			// Nothing left to send if the shared one is now the same
+			// Nothing left to push if the shared one is now the same
 			storage.savedIds(name)
 				.filter(id => storage.getSaved(name, id) === storage.getShared(name, id))
 				.forEach(id => storage.removeSaved(name, id));
@@ -37,7 +37,7 @@ async function fetchShared() {
 	return { shas: Object.fromEntries(names.map((name, index) => [name, files[index].sha])), revived };
 }
 
-// Saved here, and also sent by another device since: { name, id, shared }
+// Saved here, and also pushed by another device since: { name, id, shared }
 function findConflicts() {
 	return names.flatMap(name => storage.savedIds(name)
 		.filter(id => isConflict(name, id))
@@ -51,7 +51,7 @@ function isConflict(name, id) {
 
 // Whether the copy saved here is being used in place of a different shared one, or hasn't been shared yet, for marking it
 // in the panel. Never without a token, as there's nothing to compare
-function isUnsent(name, id) {
+function isUnpushed(name, id) {
 	const saved = storage.getSaved(name, id);
 	return dataRepo.hasToken() && saved !== null && saved !== storage.getShared(name, id);
 }
@@ -65,26 +65,26 @@ function list(profiles) {
 	}).join(', ');
 }
 
-async function sendFile(name, sha) {
-	const sent = storage.savedIds(name).map(id => ({ name, id, profile: storage.getSaved(name, id) }));
-	if (sent.length === 0) {
+async function pushFile(name, sha) {
+	const pushed = storage.savedIds(name).map(id => ({ name, id, profile: storage.getSaved(name, id) }));
+	if (pushed.length === 0) {
 		return [];
 	}
 	// Starts from everything already in the file, which may have profiles this version of the app doesn't
 	const content = storage.allShared(name);
-	sent.forEach(({ id, profile }) => {
+	pushed.forEach(({ id, profile }) => {
 		content[id] = JSON.parse(profile);
 	});
-	await dataRepo.write(pathFor(name), content, sha, `Update ${list(sent)}`);
+	await dataRepo.write(pathFor(name), content, sha, `Update ${list(pushed)}`);
 	storage.setShared(name, content);
-	sent.forEach(({ id, profile }) => {
+	pushed.forEach(({ id, profile }) => {
 		if (storage.getSaved(name, id) === profile) {
 			storage.removeSaved(name, id);
 		} else if (storage.getSaved(name, id) !== null) {
-			storage.setBase(name, id, profile); // Saved again while this was sending
+			storage.setBase(name, id, profile); // Saved again while this was pushing
 		}
 	});
-	return sent;
+	return pushed;
 }
 
 function describeRevived(revived) {
@@ -101,12 +101,12 @@ function explain(error) {
 		return 'The GitHub token needs Contents read and write access to now-playing-data';
 	}
 	if (error.reason === dataRepo.CHANGED) {
-		return 'Another device sent profiles at the same moment: try again';
+		return 'Another device pushed profiles at the same moment: try again';
 	}
 	return 'Could not reach GitHub';
 }
 
-// Runs one fetch or send, and shows the message it returns, if any. Returns whether it worked
+// Runs one fetch or push, and shows the message it returns, if any. Returns whether it worked
 async function run(task) {
 	if (busy) {
 		utils.showToast('Still syncing profiles');
@@ -127,7 +127,7 @@ async function run(task) {
 	}
 }
 
-// Quiet about conflicts, as they're marked in the panel and Send asks about them. Shows allFine if there's nothing else to say. Does nothing without a token
+// Quiet about conflicts, as they're marked in the panel and Push asks about them. Shows allFine if there's nothing else to say. Does nothing without a token
 async function fetchProfiles(allFine) {
 	if (!dataRepo.hasToken()) {
 		return false;
@@ -140,29 +140,29 @@ async function fetchProfiles(allFine) {
 	});
 }
 
-// Sends every saved profile, for all the visualisers. Asks for a second press before replacing another device's changes
-async function sendProfiles() {
+// Pushes every saved profile, for all the visualisers. Asks for a second press before replacing another device's changes
+async function pushProfiles() {
 	return run(async () => {
 		const { shas, revived } = await fetchShared();
 		const conflicts = findConflicts();
 		const toAgree = JSON.stringify(conflicts);
 		if (conflicts.length > 0 && toAgree !== agreedTo) {
 			agreedTo = toAgree;
-			return `Also changed on another device: ${list(conflicts)}. Send again to replace, or Reset to use theirs`;
+			return `Also changed on another device: ${list(conflicts)}. Push again to replace, or Reset to use theirs`;
 		}
 		agreedTo = null;
-		const sent = [];
+		const pushed = [];
 		for (const name of names) {
-			sent.push(...await sendFile(name, shas[name])); // One by one, as GitHub can refuse commits made at the same time
+			pushed.push(...await pushFile(name, shas[name])); // One by one, as GitHub can refuse commits made at the same time
 		}
 		if (revived.length > 0) {
 			return describeRevived(revived);
 		}
-		if (sent.length === 0) {
-			return BaseVisualiser.hasUnsavedChanges() ? 'Nothing to send: save the profile first' : 'Nothing to send';
+		if (pushed.length === 0) {
+			return BaseVisualiser.hasUnsavedChanges() ? 'Nothing to push: save the profile first' : 'Nothing to push';
 		}
-		console.log(`Sent ${list(sent)}`);
-		return BaseVisualiser.hasUnsavedChanges() ? 'Profiles sent, but not your unsaved changes' : 'Profiles sent';
+		console.log(`Pushed ${list(pushed)}`);
+		return BaseVisualiser.hasUnsavedChanges() ? 'Profiles pushed, but not your unsaved changes' : 'Profiles pushed';
 	});
 }
 
@@ -207,4 +207,4 @@ function createTokenDialogue(onConnected) {
 	input.focus();
 }
 
-module.exports = { isConnected: dataRepo.hasToken, isUnsent, fetchProfiles, sendProfiles, createTokenDialogue };
+module.exports = { isConnected: dataRepo.hasToken, isUnpushed, fetchProfiles, pushProfiles, createTokenDialogue };

@@ -67,8 +67,8 @@ class ProfileList {
 		return { ...this.settingDefaults, ...structuredClone(this.defaultProfiles[id - 1]), ...textToNumbers(JSON.parse(stored) || {}) };
 	}
 
-	// Whether the current profile has a different value from the shared one, or from the default if it's never been sent.
-	// Includes unsaved changes. Never for a copy that hasn't been sent, as there's nothing to compare it with
+	// Whether the current profile has a different value from the shared one, or from the default if it's never been pushed.
+	// Includes unsaved changes. Never for a copy that hasn't been pushed, as there's nothing to compare it with
 	differsFromShared(key) {
 		const shared = storage.getShared(this.name, this.id);
 		if (shared === storage.DELETED || (shared === null && !this.defaultProfiles[this.id - 1])) {
@@ -77,9 +77,23 @@ class ProfileList {
 		return JSON.stringify(this.current[key]) !== JSON.stringify(this.fillIn(this.id, shared)[key]);
 	}
 
+	// Whether the current profile's value has been changed since it was saved
+	isUnsaved(key) {
+		return JSON.stringify(this.current[key]) !== JSON.stringify(this.load(this.id)[key]);
+	}
+
+	// Puts one value back to how it was last saved. Call rememberForUndo first
+	putBack(key) {
+		this.current[key] = this.load(this.id)[key];
+	}
+
+	hasUnsaved(index) {
+		return JSON.stringify(this.profiles[index]) !== JSON.stringify(this.load(this.ids[index]));
+	}
+
 	// The ids of those with unsaved changes
 	changedIds() {
-		return this.ids.filter((id, index) => JSON.stringify(this.profiles[index]) !== JSON.stringify(this.load(id)));
+		return this.ids.filter((id, index) => this.hasUnsaved(index));
 	}
 
 	// Loads everything again after a change to what's stored, apart from the ids to keep, which stay as they are
@@ -129,7 +143,7 @@ class ProfileList {
 		if (saved) {
 			this.restoreSavedCopy(id, saved);
 		} else if (!this.storedIds().includes(id)) {
-			storage.save(this.name, id, JSON.stringify(profile)); // The delete has been sent, so this has to be sent as well
+			storage.save(this.name, id, JSON.stringify(profile)); // The delete has been pushed, so this has to be pushed as well
 		}
 		this.reload(keep);
 		this.select(this.ids.indexOf(id));
@@ -137,7 +151,7 @@ class ProfileList {
 		this.undoSteps[this.index] = undoSteps;
 	}
 
-	// Back to the shared one, or the default if it's never been sent. A copy that hasn't been sent has neither,
+	// Back to the shared one, or the default if it's never been pushed. A copy that hasn't been pushed has neither,
 	// so that goes back to how it was last saved
 	reset() {
 		this.rememberForUndo(RESET);
@@ -148,7 +162,7 @@ class ProfileList {
 		this.reload(keep); // Not just this one, as it goes if another device has deleted it
 	}
 
-	// What restoreSavedCopy needs to put it back, or null if there isn't one waiting to be sent
+	// What restoreSavedCopy needs to put it back, or null if there isn't one waiting to be pushed
 	savedCopy() {
 		const profile = storage.getSaved(this.name, this.id);
 		return profile && { profile, base: storage.getBase(this.name, this.id) };
