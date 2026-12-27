@@ -5,7 +5,7 @@
 // everyone drifts towards, so it doesn't leave, and slow winds that pull it into folds and sheets.
 //
 // The music can change three things. Fuller passages bring faster flight and stronger winds, and quiet ones calm both down.
-// Rises in the bass or volume swerve the whole flock left or right.
+// Rises in the bass or volume swerve the whole flock left or right, often on a slope.
 // Bass notes add a push outwards from the middle, reaching the edges a moment later.
 //
 // Birds also pass on a ripple, used for colour: with each swerve, a bird somewhere in the flock lights up, and each bird
@@ -32,6 +32,7 @@ const LONGEST_STEP = 1 / 30; // After a slow frame, carry on smoothly and don't 
 const SPEED_RANGE = [0.6, 2];
 const WIND_RANGE = [0.5, 4];
 const TURN_ANGLE = Math.PI; // How far a swell turns the flock, with Swerve at 100
+const MOST_TILT = Math.PI / 6; // The most a turn slopes, so some send birds climbing or diving. 0 keeps every turn level
 const MOST_TURN_VARIATION = 0.5; // With Swerve variation at 100, turns go from this much smaller than usual to this much bigger
 const TURN_SECONDS = 0.5; // How long a turn takes. Shorter is more of a jolt, longer is more of a sway
 const SWELL_STARTS = 0.3; // Smaller ones don't turn the flock
@@ -76,6 +77,7 @@ class Flock {
         this.sinceTurn = Infinity; // Seconds since the last turn started
         this.side = 1; // Which way the flock last turned: 1 or -1
         this.leaning = false; // Whether the last turn still has to be evened out by one the other way
+        this.turnAxis = [0, 1, 0]; // What the flock turns around. Straight up is a level turn
         this.turnSize = 1; // How big the last turn was, compared with the usual
         this.wave = new Float32Array(WAVE_STEPS + 1); // The swell at each step from the middle to the edge
         this.waveTime = 0; // Time that hasn't been enough to move the wave on a step yet
@@ -163,6 +165,13 @@ class Flock {
         return (x * 73856093 ^ y * 19349663 ^ z * 83492791) & (CELLS - 1);
     }
 
+    // Up to MOST_TILT away from straight up, in any direction. Always 1 long
+    pickAxis() {
+        const tilt = Math.random() * MOST_TILT;
+        const towards = Math.random() * 2 * Math.PI;
+        return [Math.sin(tilt) * Math.cos(towards), Math.cos(tilt), Math.sin(tilt) * Math.sin(towards)];
+    }
+
     // Returns how fast the whole flock is turning, in radians a second. A swell starts a turn, which then plays out in full
     // whatever the music does. Swells that come before it has finished are ignored
     // variation: how much the size of each turn differs, 0 to 1
@@ -172,7 +181,11 @@ class Flock {
             this.swelling = true;
             if (this.sinceTurn >= turnSeconds) {
                 this.sinceTurn = 0;
-                // Either way, then the other way to even it out, or the flock would keep leaning to one side
+                // Either way, then back the other way with the same slope to even it out. Otherwise the flock would keep leaning to
+                // one side, or keep climbing or diving
+                if (!this.leaning) {
+                    this.turnAxis = this.pickAxis();
+                }
                 this.side = this.leaning || Math.random() < 0.5 ? -this.side : this.side;
                 this.leaning = !this.leaning;
                 this.turnSize = 1 + (Math.random() * 2 - 1) * MOST_TURN_VARIATION * variation;
@@ -387,15 +400,22 @@ class Flock {
     move(seconds, cruising, turning) {
         const { positions, velocities, pushes } = this;
         const cos = Math.cos(turning * seconds), sin = Math.sin(turning * seconds);
+        const [axisX, axisY, axisZ] = this.turnAxis;
         const middle = [0, 0, 0];
         for (let i = 0; i < this.count * 3; i += 3) {
-            const beforeX = velocities[i], beforeZ = velocities[i + 2];
+            const beforeX = velocities[i], beforeY = velocities[i + 1], beforeZ = velocities[i + 2];
+            // Sideways to both the bird and the axis, which is the way the turn takes it (the cross product)
+            const sideX = axisY * beforeZ - axisZ * beforeY;
+            const sideY = axisZ * beforeX - axisX * beforeZ;
+            const sideZ = axisX * beforeY - axisY * beforeX;
+            // How much of its flight is along the axis. The turn leaves that part alone
+            const along = (axisX * beforeX + axisY * beforeY + axisZ * beforeZ) * (1 - cos);
             // Swerve turns each bird by the exact angle. As a push, a quick turn would speed birds up, enough to scatter them
-            let vx = beforeX * cos + beforeZ * sin + pushes[i] * seconds;
-            let vy = velocities[i + 1] + pushes[i + 1] * seconds;
-            let vz = beforeZ * cos - beforeX * sin + pushes[i + 2] * seconds;
+            let vx = beforeX * cos + sideX * sin + axisX * along + pushes[i] * seconds;
+            let vy = beforeY * cos + sideY * sin + axisY * along + pushes[i + 1] * seconds;
+            let vz = beforeZ * cos + sideZ * sin + axisZ * along + pushes[i + 2] * seconds;
             // The push it would have taken. Only used to make birds lean into the turn
-            pushes[i] += beforeZ * turning; pushes[i + 2] -= beforeX * turning;
+            pushes[i] += sideX * turning; pushes[i + 1] += sideY * turning; pushes[i + 2] += sideZ * turning;
             // Birds can't stop or hover, so ease back towards cruising speed
             const now = Math.hypot(vx, vy, vz) || 1;
             const eased = 1 + (cruising / now - 1) * (1 - Math.exp(-seconds * 1.5));
