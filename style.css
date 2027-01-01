@@ -915,7 +915,8 @@ body {
     background-color: transparent;
 }
 
-.panel .buttons-button {
+.panel .buttons-button,
+.credentialsPrompt .buttons-button {
     flex: 1;
     height: 40px;
     border: 1px solid var(--panel-border);
@@ -924,6 +925,22 @@ body {
 .focused .buttons-button.selected {
     border-color: var(--text);
     background-color: var(--focus-bg);
+}
+
+.credentialsPrompt .buttons-button {
+    padding: 0 16px;
+    background: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.credentialsPrompt .buttons-button.selected {
+    background-color: var(--focus-bg);
+}
+
+.credentialsPrompt .control-buttons {
+    border-color: transparent;
+    background: none;
 }
 
 /* Above everything, including dialogs. Matches the panel */

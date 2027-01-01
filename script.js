@@ -18,6 +18,7 @@ const sessions = require('./sessions');
 const gamepad = require('./gamepad');
 const updates = require('./updates');
 const profileSync = require('./profileSync');
+const confirmDialogue = require('./confirmDialogue');
 
 const testResponse = false //'{"cost_time":0.70500016212463,"status":{"msg":"Success","version":"1.0","code":0},"metadata":{"timestamp_utc":"2023-03-08 23:04:46","music":[{"artists":[{"name":"Young Fathers"}],"db_begin_time_offset_ms":113240,"db_end_time_offset_ms":117220,"sample_begin_time_offset_ms":0,"acrid":"8f9a903f10da4955f56e60762a456aa4","external_ids":{"isrc":"GBCFB1700586","upc":"5054429132328"},"external_metadata":{"spotify":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"7DuqRin3gs4XTeZ4SwpSVM"}},"deezer":{"artists":[{"name":"Young Fathers"}],"album":{"name":"In My View"},"track":{"name":"In My View","id":"450956802"}}},"result_from":3,"album":{"name":"In My View"},"sample_end_time_offset_ms":4660,"score":88,"title":"In My View","label":"Ninja Tune","play_offset_ms":117220,"release_date":"2018-01-18","duration_ms":195220}]},"result_type":0}'
 const debugRecording = false;
@@ -133,7 +134,7 @@ function profilePicker(visualiser) {
 					{ label: 'Reset', run: resetProfile },
 					{ label: 'Save', run: saveProfile },
 					// Left out for anyone just visiting the site
-					...(profileSync.isConnected() ? [{ label: 'Push', run: () => syncProfiles(profileSync.pushProfiles) }] : []),
+					...(profileSync.isConnected() ? [{ label: 'Push', run: () => syncProfiles(() => profileSync.pushProfile(visualiser.profileList)) }] : []),
 				],
 			},
 			{
@@ -362,14 +363,37 @@ function copyProfile() {
 
 function deleteProfile() {
 	const { profileList } = currentVisualiser;
-	const { number } = profileList;
-	if (!profileList.delete()) {
+	const { id, number } = profileList;
+	if (profileList.ids.length === 1) {
 		utils.showToast("The only profile can't be deleted");
 		return;
 	}
+	if (!profileSync.isOnOtherDevices(profileList)) {
+		deleteHere(profileList, id, number);
+		return;
+	}
+	confirmDialogue.ask(`Delete profile ${number}?`, 'Push the delete to your other devices now?', [
+		{ label: 'Delete and push', run: () => deleteEverywhere(profileList, id, number) },
+		{ label: 'Only delete here', run: () => deleteHere(profileList, id, number) },
+	]);
+}
+
+function deleteHere(profileList, id, number) {
+	profileList.select(profileList.ids.indexOf(id)); // It may have moved on to the next one while the question was showing
+	profileList.delete();
 	showCurrentProfile();
 	restartTransition();
 	utils.showToast(`Profile ${number} deleted. Undo brings it back`);
+}
+
+async function deleteEverywhere(profileList, id, number) {
+	deleteHere(profileList, id, number);
+	const worked = await profileSync.pushDelete(profileList.name, id, number);
+	// Or it would be gone here with no way to push that later. Not if something else has been changed since, as undo forgets it
+	if (!worked && profileList.lastDeleted?.id === id) {
+		profileList.undoDelete();
+	}
+	showCurrentProfile();
 }
 
 function undo() {
@@ -793,6 +817,13 @@ const whenDialogOpen = {
 	back: { run: () => document.querySelector('#cancelCredentials').click() },
 };
 
+const whenConfirming = {
+	...whenDialogOpen,
+	left: { run: () => confirmDialogue.move(-1) },
+	right: { run: () => confirmDialogue.move(1) },
+	select: { run: () => confirmDialogue.activate() },
+};
+
 // Comes before anything else that's open, but leaves the other buttons working
 const whenUpdateReady = {
 	select: { run: () => updates.refresh() },
@@ -859,7 +890,7 @@ function resetView() {
 // Returns whether the action does anything at the moment
 function perform(name, isRepeat) {
 	const action = (updates.isShowing() && whenUpdateReady[name])
-		|| (dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : controllerPanel.isOpen ? whenControllerPanelOpen
+		|| (confirmDialogue.isOpen() ? whenConfirming : dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : controllerPanel.isOpen ? whenControllerPanelOpen
 			: historyPanel.isOpen ? whenHistoryOpen : whenClosed)[name];
 	if (!action) {
 		return false;

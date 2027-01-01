@@ -65,26 +65,24 @@ function list(profiles) {
 	}).join(', ');
 }
 
-async function pushFile(name, sha) {
-	const pushed = storage.savedIds(name).map(id => ({ name, id, profile: storage.getSaved(name, id) }));
-	if (pushed.length === 0) {
-		return [];
+// Commits what's saved here for one profile, which is null if it was deleted. Returns false if there's nothing to push
+async function pushSaved(name, id, sha) {
+	const profile = storage.getSaved(name, id);
+	if (profile === null) {
+		return false;
 	}
 	// Starts from everything already in the file, which may have profiles this version of the app doesn't
-	const content = storage.allShared(name);
-	pushed.forEach(({ id, profile }) => {
-		content[id] = JSON.parse(profile);
-	});
-	await dataRepo.write(pathFor(name), content, sha, `Update ${list(pushed)}`);
+	const content = { ...storage.allShared(name), [id]: JSON.parse(profile) };
+	const description = list([{ name, id }]);
+	await dataRepo.write(pathFor(name), content, sha, `Update ${description}`);
+	console.log(`Pushed ${description}`);
 	storage.setShared(name, content);
-	pushed.forEach(({ id, profile }) => {
-		if (storage.getSaved(name, id) === profile) {
-			storage.removeSaved(name, id);
-		} else if (storage.getSaved(name, id) !== null) {
-			storage.setBase(name, id, profile); // Saved again while this was pushing
-		}
-	});
-	return pushed;
+	if (storage.getSaved(name, id) === profile) {
+		storage.removeSaved(name, id);
+	} else if (storage.getSaved(name, id) !== null) {
+		storage.setBase(name, id, profile); // Saved again while this was pushing
+	}
+	return true;
 }
 
 function describeRevived(revived) {
@@ -106,10 +104,11 @@ function explain(error) {
 	return 'Could not reach GitHub';
 }
 
-// Runs one fetch or push, and shows the message it returns, if any. Returns whether it worked
-async function run(task) {
+// Runs one fetch or push, and shows the message it returns, if any. Returns whether it worked.
+// ifFailed is added to the end of the message when it doesn't
+async function run(task, ifFailed = '') {
 	if (busy) {
-		utils.showToast('Still syncing profiles');
+		utils.showToast('Still syncing profiles' + ifFailed);
 		return false;
 	}
 	busy = true;
@@ -120,7 +119,7 @@ async function run(task) {
 		}
 		return true;
 	} catch (error) {
-		utils.showToast(explain(error), LONG_TOAST_MS);
+		utils.showToast(explain(error) + ifFailed, LONG_TOAST_MS);
 		return false;
 	} finally {
 		busy = false;
@@ -140,30 +139,43 @@ async function fetchProfiles(allFine) {
 	});
 }
 
-// Pushes every saved profile, for all the visualisers. Asks for a second press before replacing another device's changes
-async function pushProfiles() {
+// Pushes the selected profile. Asks for a second press before replacing another device's changes
+async function pushProfile(profileList) {
+	const { name, id } = profileList; // The one selected now, even if another is picked while this is running
 	return run(async () => {
 		const { shas, revived } = await fetchShared();
-		const conflicts = findConflicts();
+		const conflicts = findConflicts().filter(conflict => conflict.name === name && conflict.id === id);
 		const toAgree = JSON.stringify(conflicts);
 		if (conflicts.length > 0 && toAgree !== agreedTo) {
 			agreedTo = toAgree;
 			return `Also changed on another device: ${list(conflicts)}. Push again to replace, or Reset to use theirs`;
 		}
 		agreedTo = null;
-		const pushed = [];
-		for (const name of names) {
-			pushed.push(...await pushFile(name, shas[name])); // One by one, as GitHub can refuse commits made at the same time
-		}
+		const pushed = await pushSaved(name, id, shas[name]);
 		if (revived.length > 0) {
 			return describeRevived(revived);
 		}
-		if (pushed.length === 0) {
-			return BaseVisualiser.hasUnsavedChanges() ? 'Nothing to push: save the profile first' : 'Nothing to push';
+		const isUnsaved = profileList.changedIds().includes(id);
+		if (!pushed) {
+			return isUnsaved ? 'Nothing to push: save the profile first' : 'Nothing to push';
 		}
-		console.log(`Pushed ${list(pushed)}`);
-		return BaseVisualiser.hasUnsavedChanges() ? 'Profiles pushed, but not your unsaved changes' : 'Profiles pushed';
+		return `Profile ${profileList.ids.indexOf(id) + 1} pushed${isUnsaved ? ', but not your unsaved changes' : ''}`;
 	});
+}
+
+// Whether other devices would still have this profile if it was only deleted here
+function isOnOtherDevices({ name, id, defaultProfiles }) {
+	const shared = storage.getShared(name, id);
+	return dataRepo.hasToken() && (shared === null ? id <= defaultProfiles.length : shared !== storage.DELETED);
+}
+
+// Pushes a delete that's already been made here. number is what the profile was shown as. Returns whether it worked
+async function pushDelete(name, id, number) {
+	return run(async () => {
+		const { shas, revived } = await fetchShared();
+		await pushSaved(name, id, shas[name]);
+		return revived.length > 0 ? describeRevived(revived) : `Profile ${number} deleted and pushed. Undo brings it back`;
+	}, `. Profile ${number} wasn't deleted`);
 }
 
 // Checks the token by fetching with it. onConnected is called if that works
@@ -207,4 +219,4 @@ function createTokenDialogue(onConnected) {
 	input.focus();
 }
 
-module.exports = { isConnected: dataRepo.hasToken, isUnpushed, fetchProfiles, pushProfiles, createTokenDialogue };
+module.exports = { isConnected: dataRepo.hasToken, isUnpushed, isOnOtherDevices, fetchProfiles, pushProfile, pushDelete, createTokenDialogue };

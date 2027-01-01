@@ -140,10 +140,12 @@ class ProfileList {
 		this.lastDeleted = null;
 		const keep = this.changedIds();
 		storage.removeSaved(this.name, id);
-		if (saved) {
+		if (storage.getShared(this.name, id) === storage.DELETED) {
+			storage.save(this.name, id, saved ? saved.profile : JSON.stringify(profile)); // The delete has been pushed, so this has to be pushed as well
+		} else if (saved) {
 			this.restoreSavedCopy(id, saved);
 		} else if (!this.storedIds().includes(id)) {
-			storage.save(this.name, id, JSON.stringify(profile)); // The delete has been pushed, so this has to be pushed as well
+			storage.save(this.name, id, JSON.stringify(profile));
 		}
 		this.reload(keep);
 		this.select(this.ids.indexOf(id));
