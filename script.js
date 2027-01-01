@@ -307,7 +307,7 @@ function musicStopped() {
 	lookingUp = false;
 	clearTimeout(identifyFunction);
 	clearTimeout(hideSongTimer);
-	fadeOut('#current-song');
+	clearSong();
 }
 
 function selectVisualiser(index, showName, pickProfile) {
@@ -569,11 +569,28 @@ const albumYear = document.createElement('span'); // Includes the dash, so that 
 albumYear.id = 'albumYear';
 artistLine.append(artistName, albumYear);
 
+let songKnown = false; // Whether the song details are for what's playing now. They're still there after fading out
+
 function setSong(artist, title) {
+	songKnown = true;
 	const currentSong = document.getElementById('current-song');
 	currentSong.textContent = title;
 	artistName.textContent = artist;
 	currentSong.appendChild(artistLine);
+}
+
+// The song has ended, or what's playing now couldn't be identified
+function clearSong() {
+	songKnown = false;
+	fadeOut('#current-song');
+}
+
+function toggleSongDetails() {
+	if (!songKnown) {
+		utils.showToast('No song identified');
+		return;
+	}
+	fade('#current-song');
 }
 
 function setAlbum(title, year) {
@@ -635,7 +652,7 @@ function processResponse(response) {
 		fadeIn('#current-song')
 		delay = jsonObject.metadata.music[0].duration_ms - jsonObject.metadata.music[0].play_offset_ms;
 		clearTimeout(hideSongTimer); // Or the last song's would hide this one early
-		hideSongTimer = setTimeout(() => fadeOut('#current-song'), delay);
+		hideSongTimer = setTimeout(() => clearSong(), delay);
 		if (appValues.autoIdentify) {
 			delay = delay + 15000;
 			console.log('Setting detection delay to ' + delay + 'ms');
@@ -654,7 +671,7 @@ let misses = 0; // In a row
 
 // Waits twice as long after each miss, so that music ACRCloud doesn't know can't use up the allowance
 function songNotIdentified(reason) {
-	fadeOut('#current-song')
+	clearSong()
 	if (appValues.autoIdentify) {
 		const delay = Math.min(FIRST_RETRY_MS * 2 ** misses, LONGEST_RETRY_MS);
 		misses++;
@@ -666,7 +683,7 @@ function songNotIdentified(reason) {
 const LIMIT_MESSAGE = 'Song lookup limit reached: auto identify is paused until tomorrow';
 
 function lookupLimitReached() {
-	fadeOut('#current-song')
+	clearSong()
 	acrCloud.rememberLimitReached();
 	clearTimeout(identifyFunction);
 	if (appValues.autoIdentify) {
@@ -754,7 +771,7 @@ function closeControllerPanel() {
 const always = {
 	menu: { does: 'Open or close the menu', run: togglePanel },
 	history: { does: 'Open or close the listening history', run: toggleHistory },
-	songDetails: { does: 'Show or hide song details', run: () => fade('#current-song') },
+	songDetails: { does: 'Show or hide song details', run: () => toggleSongDetails() },
 	identify: { does: 'Identify song', run: () => updateSong() },
 	fullscreen: { does: 'Fullscreen on / off', run: toggleFullscreen },
 };
@@ -950,7 +967,7 @@ function keyReleased(event) {
 		return;
 	}
 	if (event.key === 's') {
-		fade('#current-song');
+		toggleSongDetails();
 	}
 	if (event.key.toLowerCase() === 'l') {
 		levelMeter.toggle(audioPromise);
