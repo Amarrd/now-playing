@@ -3,15 +3,19 @@ const storage = require('./profileStorage');
 const BaseVisualiser = require('./visualisers/baseVisualiser');
 const visualisers = require('./visualisers');
 const utils = require('./utils');
+const updates = require('./updates');
 
 // Shares profiles between devices, through the data repo. Each visualiser has a file there, with only the profiles that
 // have been pushed: any others still come from its defaultProfiles.json.
 //
 // Fetching never replaces a profile that's been saved here but not pushed, or that has unsaved changes.
 const LONG_TOAST_MS = 7000;
+const CHECK_EVERY_MS = 60 * 1000;
 
 let busy = false; // One fetch or push at a time
 let agreedTo = null; // The conflicts last warned about. Pushing again with the same ones replaces them
+let fetched = {}; // The sha of each visualiser's file when it was last fetched or pushed, by name. null if there wasn't one
+let offered = null; // The files last offered, so dismissing it stops it coming back until there's another change
 
 const names = visualisers.map(visualiser => visualiser.title);
 const pathFor = name => `profiles/${name.toLowerCase().replaceAll(' ', '-')}.json`; // e.g. profiles/flow-field.json
@@ -34,7 +38,9 @@ async function fetchShared() {
 		revived = findConflicts().filter(isDeleted);
 		revived.forEach(({ name, id }) => storage.removeSaved(name, id));
 	});
-	return { shas: Object.fromEntries(names.map((name, index) => [name, files[index].sha])), revived };
+	fetched = Object.fromEntries(names.map((name, index) => [name, files[index].sha]));
+	updates.withdraw('profiles'); // Nothing newer to offer now
+	return { shas: fetched, revived };
 }
 
 // Saved here, and also pushed by another device since: { name, id, shared }
@@ -74,7 +80,7 @@ async function pushSaved(name, id, sha) {
 	// Starts from everything already in the file, which may have profiles this version of the app doesn't
 	const content = { ...storage.allShared(name), [id]: JSON.parse(profile) };
 	const description = list([{ name, id }]);
-	await dataRepo.write(pathFor(name), content, sha, `Update ${description}`);
+	fetched[name] = await dataRepo.write(pathFor(name), content, sha, `Update ${description}`);
 	console.log(`Pushed ${description}`);
 	storage.setShared(name, content);
 	if (storage.getSaved(name, id) === profile) {
@@ -178,6 +184,31 @@ async function pushDelete(name, id, number) {
 	}, `. Profile ${number} wasn't deleted`);
 }
 
+// Offers to sync if another device has pushed since the last fetch. sync is the function to call if that's accepted
+async function checkForChanges(sync) {
+	if (!dataRepo.hasToken() || busy) {
+		return;
+	}
+	const before = JSON.stringify(fetched);
+	try {
+		const shas = await dataRepo.shasIn('profiles');
+		if (busy || JSON.stringify(fetched) !== before) {
+			return; // Something was fetched or pushed while this was waiting, so its answer could be out of date
+		}
+		const latest = JSON.stringify(names.map(name => shas[pathFor(name)] ?? null));
+		const current = JSON.stringify(names.map(name => fetched[name] ?? null));
+		if (latest !== current && latest !== offered && updates.offer('profiles', () => 'Profiles changed on another device, sync?', sync)) {
+			offered = latest;
+		}
+	} catch (error) {
+		console.warn('Could not check for changed profiles:', error); // Probably offline: try again next time
+	}
+}
+
+function watchForChanges(sync) {
+	setInterval(() => checkForChanges(sync), CHECK_EVERY_MS);
+}
+
 // Checks the token by fetching with it. onConnected is called if that works
 function createTokenDialogue(onConnected) {
 	const add = (parent, tag, properties) => {
@@ -219,4 +250,4 @@ function createTokenDialogue(onConnected) {
 	input.focus();
 }
 
-module.exports = { isConnected: dataRepo.hasToken, isUnpushed, isOnOtherDevices, fetchProfiles, pushProfile, pushDelete, createTokenDialogue };
+module.exports = { isConnected: dataRepo.hasToken, isUnpushed, isOnOtherDevices, fetchProfiles, pushProfile, pushDelete, watchForChanges, createTokenDialogue };

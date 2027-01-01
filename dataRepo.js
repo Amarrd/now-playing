@@ -69,7 +69,16 @@ async function read(path) {
 	return { content: JSON.parse(fromBase64(file.content)), sha: file.sha };
 }
 
-// Commits the file. GitHub refuses if sha isn't its latest version, so this can't overwrite a change it hasn't seen
+// The sha of each file in a folder, by path. Much less to download than reading them all
+async function shasIn(folder) {
+	const response = await request(`/contents/${folder}`);
+	if (!response.ok) {
+		throw new DataRepoError(null, response.status);
+	}
+	return Object.fromEntries((await response.json()).map(({ path, sha }) => [path, sha]));
+}
+
+// Commits the file, and returns its new sha. GitHub refuses if sha isn't its latest version, so this can't overwrite a change it hasn't seen
 async function write(path, content, sha, message) {
 	const response = await request(`/contents/${path}`, {
 		method: 'PUT',
@@ -84,6 +93,7 @@ async function write(path, content, sha, message) {
 		const reason = [409, 422].includes(response.status) ? CHANGED : [403, 404].includes(response.status) ? NO_ACCESS : null;
 		throw new DataRepoError(reason, response.status);
 	}
+	return (await response.json()).content.sha;
 }
 
-module.exports = { CHANGED, BAD_TOKEN, NO_ACCESS, hasToken, setToken, forgetToken, read, write };
+module.exports = { CHANGED, BAD_TOKEN, NO_ACCESS, hasToken, setToken, forgetToken, read, shasIn, write };

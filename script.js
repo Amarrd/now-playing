@@ -825,8 +825,8 @@ const whenConfirming = {
 };
 
 // Comes before anything else that's open, but leaves the other buttons working
-const whenUpdateReady = {
-	select: { run: () => updates.refresh() },
+const whenUpdateOffered = {
+	select: { run: () => updates.acceptOffer() },
 	back: { run: () => updates.dismiss() },
 };
 
@@ -889,7 +889,7 @@ function resetView() {
 
 // Returns whether the action does anything at the moment
 function perform(name, isRepeat) {
-	const action = (updates.isShowing() && whenUpdateReady[name])
+	const action = (updates.isShowing() && whenUpdateOffered[name])
 		|| (confirmDialogue.isOpen() ? whenConfirming : dialogOpen() ? whenDialogOpen : panel.isOpen ? whenOpen : controllerPanel.isOpen ? whenControllerPanelOpen
 			: historyPanel.isOpen ? whenHistoryOpen : whenClosed)[name];
 	if (!action) {
@@ -1050,6 +1050,7 @@ window.addEventListener('load', () => {
 		startAutoIdentify();
 	});
 	syncProfiles(() => profileSync.fetchProfiles());
+	profileSync.watchForChanges(() => syncProfiles(() => profileSync.fetchProfiles('Profiles synced')));
 	updates.start(() => BaseVisualiser.hasUnsavedChanges());
 	utils.showToast(acrCloud.limitReachedToday() ? LIMIT_MESSAGE : 'Click or press M for controls');
 });

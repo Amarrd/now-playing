@@ -30,7 +30,7 @@ function show(id, text, milliseconds) {
 }
 
 function showToast(text, milliseconds = 3000) {
-  // Fades in straight away, and out over the last half second (see #snackbar.show in style.css)
+  // Fades in straight away, and out over the last half second (see #messages in style.css)
   document.getElementById('snackbar').style.animationDelay = `0s, ${milliseconds - 500}ms`;
   show('snackbar', text, milliseconds);
 }

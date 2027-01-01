@@ -174,149 +174,57 @@ body {
     border-radius: 10px;
 }
 
-#snackbar {
-    visibility: hidden;
+/* All messages, at the top of the screen, clear of the song details. Stacked, as more than one can show at a time */
+#messages {
+    position: fixed;
+    top: 40px;
+    left: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 4; /* Above everything, including dialogs */
+}
+
+/* The visualiser's name, then any other message. Not displayed when hidden, so they don't leave a gap */
+#snackbarTop, #snackbar {
+    display: none;
+    max-width: 50%;
+    padding: 14px;
+    border-radius: 16px;
     background-color: rgba(0, 0, 0, 0.5);
     color: var(--text);
-    text-align: center;
-    border-radius: 16px;
-    padding: 14px;
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    pointer-events: none;
-    z-index: 1;
-    bottom: 40px;
     font-family: 'Roboto', sans-serif;
-    font-size: 18px;
-    z-index: 3;
-}
-
-#snackbar.show {
-    visibility: visible;
-    -webkit-animation: fadein 0.5s, fadeout 0.5s 2.5s;
-    animation: fadein 0.5s, fadeout 0.5s 2.5s;
-}
-
-
-@-webkit-keyframes fadein {
-    from {
-        bottom: 0;
-        opacity: 0;
-    }
-
-    to {
-        bottom: 40px;
-        opacity: 1;
-    }
-}
-
-@keyframes fadein {
-    from {
-        bottom: 0;
-        opacity: 0;
-    }
-
-    to {
-        bottom: 40px;
-        opacity: 1;
-    }
-}
-
-@-webkit-keyframes fadeout {
-    from {
-        bottom: 40px;
-        opacity: 1;
-    }
-
-    to {
-        bottom: 0;
-        opacity: 0;
-    }
-}
-
-@keyframes fadeout {
-    from {
-        bottom: 40px;
-        opacity: 1;
-    }
-
-    to {
-        bottom: 0;
-        opacity: 0;
-    }
+    text-align: center;
 }
 
 #snackbarTop {
-    visibility: hidden;
-    background-color: rgba(0, 0, 0, 0.5);
-    color: var(--text);
-    text-align: center;
-    border-radius: 16px;
-    padding: 14px;
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    pointer-events: none;
-    z-index: 1;
-    top: 40px;
-    font-family: 'Roboto', sans-serif;
     font-size: 24px;
     font-weight: bold;
-    z-index: 1;
 }
 
-#snackbarTop.show {
-    visibility: visible;
-    -webkit-animation: fadeinTop 0.5s, fadeoutTop 0.5s 3.75s;
-    animation: fadeinTop 0.5s, fadeoutTop 0.5s 3.75s;
+#snackbar {
+    font-size: 18px;
 }
 
+/* utils.js sets when #snackbar fades out, as some messages last longer */
+#snackbarTop.show, #snackbar.show {
+    display: block;
+    animation: messageIn 0.5s, messageOut 0.5s 3.5s forwards;
+}
 
-@-webkit-keyframes fadeinTop {
+@keyframes messageIn {
     from {
-        top: 0;
-        opacity: 0;
-    }
-
-    to {
-        top: 40px;
-        opacity: 1;
-    }
-}
-
-@keyframes fadeinTop {
-    from {
-        top: 0;
-        opacity: 0;
-    }
-
-    to {
-        top: 40px;
-        opacity: 1;
-    }
-}
-
-@-webkit-keyframes fadeoutTop {
-    from {
-        top: 40px;
-        opacity: 1;
-    }
-
-    to {
-        bottom: 0;
+        transform: translateY(-40px);
         opacity: 0;
     }
 }
 
-@keyframes fadeoutTop {
-    from {
-        top: 40px;
-        opacity: 1;
-    }
-
+@keyframes messageOut {
     to {
-        top: 0;
+        transform: translateY(-40px);
         opacity: 0;
     }
 }
@@ -943,12 +851,10 @@ body {
     background: none;
 }
 
-/* Above everything, including dialogs. Matches the panel */
+/* Goes above the other messages, so it stays still as they come and go. Matches the panel */
 .updatePrompt {
-    position: fixed;
-    top: 40px;
-    left: 50%;
-    transform: translateX(-50%);
+    order: -1;
+    pointer-events: auto;
     padding: 14px 20px;
     border-radius: 16px;
     background-color: var(--panel-bg);
@@ -957,7 +863,6 @@ body {
     font-size: 16px;
     white-space: nowrap;
     cursor: pointer;
-    z-index: 4;
 }
 
 /* For ?audio=share (sharedAudio.js) */
